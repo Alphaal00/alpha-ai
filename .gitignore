@@ -1,0 +1,6 @@
+.env
+alpha_memory.db
+alpha_memory.db-shm
+alpha_memory.db-wal
+__pycache__/
+*.py[cod]

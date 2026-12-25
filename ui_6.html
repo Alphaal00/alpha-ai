@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>⚡ ALPHA AI 6.0</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Tahoma, "Segoe UI", sans-serif;
+      background: #090d18;
+      color: #edf2ff;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(ellipse at 50% -20%, #1d315b 0, transparent 55%), #090d18;
+    }
+    .app {
+      width: min(100%, 850px);
+      height: min(800px, calc(100vh - 48px));
+      min-height: 420px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid #26324b;
+      border-radius: 22px;
+      background: #101625;
+      box-shadow: 0 24px 80px #0008;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 20px 24px;
+      border-bottom: 1px solid #26324b;
+    }
+    .brand-mark {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      border-radius: 14px;
+      background: #162b4c;
+      font-size: 23px;
+    }
+    h1 { margin: 0; font-size: 18px; letter-spacing: .02em; }
+    .subtitle { margin-top: 5px; color: #93a2bf; font-size: 12px; }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-right: auto;
+      color: #aab6ca;
+      font-size: 12px;
+    }
+    .status::before {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #54d69b;
+      content: "";
+      box-shadow: 0 0 12px #54d69b88;
+    }
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 24px;
+      scroll-behavior: smooth;
+    }
+    .bubble {
+      max-width: min(82%, 620px);
+      padding: 13px 16px;
+      border: 1px solid #26324b;
+      border-radius: 17px 17px 5px 17px;
+      background: #171f31;
+      color: #e8edf8;
+      line-height: 1.9;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      animation: appear .18s ease-out;
+    }
+    .bubble.user {
+      align-self: flex-start;
+      border-color: #31588f;
+      border-radius: 17px 17px 17px 5px;
+      background: #193155;
+    }
+    .bubble.bot { align-self: flex-end; }
+    .bubble.error { border-color: #873e4a; color: #ffc0c7; }
+    .welcome { color: #aebbd0; }
+    form {
+      display: flex;
+      gap: 10px;
+      padding: 16px 20px 20px;
+      border-top: 1px solid #26324b;
+      background: #101625;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      padding: 14px 16px;
+      border: 1px solid #34425e;
+      border-radius: 14px;
+      outline: none;
+      background: #0b1120;
+      color: #edf2ff;
+      font: inherit;
+    }
+    input:focus { border-color: #6096ee; box-shadow: 0 0 0 3px #3979dc22; }
+    input::placeholder { color: #77849b; }
+    button {
+      min-width: 54px;
+      border: 0;
+      border-radius: 14px;
+      background: #3979dc;
+      color: white;
+      font-size: 19px;
+      cursor: pointer;
+      transition: background .15s, transform .15s;
+    }
+    button:hover:not(:disabled) { background: #4c8bed; transform: translateY(-1px); }
+    button:disabled { cursor: wait; opacity: .6; }
+    @keyframes appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 540px) {
+      body { padding: 0; }
+      .app { width: 100%; height: 100vh; min-height: 0; border: 0; border-radius: 0; }
+      header { padding: 16px; }
+      #messages { padding: 18px 14px; }
+      form { padding: 12px; }
+      .bubble { max-width: 90%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand-mark" aria-hidden="true">⚡</div>
+      <div>
+        <h1>ALPHA AI 6.0</h1>
+        <div class="subtitle">دستیار هوشمند، دقیق و مستقل</div>
+      </div>
+      <div class="status">آنلاین</div>
+    </header>
+    <section id="messages" aria-live="polite" aria-label="گفتگو">
+      <div class="bubble bot welcome">سلام! من ALPHA AI 6.0 هستم. چطور می‌توانم کمکتان کنم؟</div>
+    </section>
+    <form id="chat-form">
+      <input id="message" name="message" type="text" maxlength="10000"
+        placeholder="پیامتان را بنویسید..." autocomplete="off" aria-label="پیام شما" required>
+      <button id="send" type="submit" aria-label="ارسال پیام">➤</button>
+    </form>
+  </main>
+  <script>
+    const form = document.querySelector("#chat-form");
+    const input = document.querySelector("#message");
+    const send = document.querySelector("#send");
+    const messages = document.querySelector("#messages");
+
+    function addMessage(text, kind) {
+      const bubble = document.createElement("div");
+      bubble.className = `bubble ${kind}`;
+      bubble.textContent = text;
+      messages.append(bubble);
+      messages.scrollTop = messages.scrollHeight;
+      return bubble;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const message = input.value.trim();
+      if (!message || send.disabled) return;
+      addMessage(message, "user");
+      input.value = "";
+      send.disabled = true;
+      const waiting = addMessage("در حال فکر کردن…", "bot");
+      try {
+        const response = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "پاسخی از سرور دریافت نشد.");
+        waiting.textContent = data.reply;
+      } catch (error) {
+        waiting.classList.add("error");
+        waiting.textContent = error.message || "ارتباط با سرور ممکن نشد.";
+      } finally {
+        send.disabled = false;
+        input.focus();
+        messages.scrollTop = messages.scrollHeight;
+      }
+    });
+  </script>
+</body>
+</html>
