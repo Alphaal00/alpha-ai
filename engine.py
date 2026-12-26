@@ -53,7 +53,9 @@ def get_config():
     }
 
 
-def connect_db(path=DATABASE_PATH):
+def connect_db(path=None):
+    if path is None:
+        path = DATABASE_PATH
     db = sqlite3.connect(path, timeout=10)
     db.execute("PRAGMA busy_timeout = 10000")
     return db
@@ -66,24 +68,43 @@ def initialize_database(db):
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
             content TEXT NOT NULL,
+            user_id TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE IF NOT EXISTS notes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             content TEXT NOT NULL,
+            user_id TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         """
     )
+    for table in ("messages", "notes"):
+        columns = {
+            row[1] for row in db.execute(f"PRAGMA table_info({table})").fetchall()
+        }
+        if "user_id" not in columns:
+            db.execute(
+                f"ALTER TABLE {table} ADD COLUMN user_id TEXT NOT NULL DEFAULT ''"
+            )
+        db.execute(
+            f"CREATE INDEX IF NOT EXISTS idx_{table}_user_id_id "
+            f"ON {table} (user_id, id)"
+        )
     db.commit()
 
 
-def _save_message(db, role, content):
-    db.execute("INSERT INTO messages (role, content) VALUES (?, ?)", (role, content))
+def _save_message(db, role, content, user_id):
+    db.execute(
+        "INSERT INTO messages (role, content, user_id) VALUES (?, ?, ?)",
+        (role, content, user_id),
+    )
 
 
-def _status(db, model):
-    total = db.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+def _status(db, model, user_id):
+    total = db.execute(
+        "SELECT COUNT(*) FROM messages WHERE user_id = ?", (user_id,)
+    ).fetchone()[0]
     return (
         f"{CORE_NAME}: ONLINE\n"
         "SQLITE MEMORY: ACTIVE\n"
@@ -92,10 +113,11 @@ def _status(db, model):
     )
 
 
-def _local_reply(db, message, model):
+def _local_reply(db, message, model, user_id):
     if message == "حافظه":
         rows = db.execute(
-            "SELECT content FROM notes ORDER BY id DESC LIMIT 10"
+            "SELECT content FROM notes WHERE user_id = ? ORDER BY id DESC LIMIT 10",
+            (user_id,),
         ).fetchall()
         if not rows:
             return "هنوز یادداشتی ذخیره نشده است."
@@ -103,13 +125,16 @@ def _local_reply(db, message, model):
             f"{index}. {row[0]}" for index, row in enumerate(rows, start=1)
         )
     if message == "وضعیت":
-        return _status(db, model)
+        return _status(db, model, user_id)
     prefix = "یادداشت "
     if message.startswith(prefix):
         note = message[len(prefix):].strip()
         if not note:
             return "متن یادداشت خالی است. بعد از «یادداشت» متن موردنظر را بنویسید."
-        db.execute("INSERT INTO notes (content) VALUES (?)", (note,))
+        db.execute(
+            "INSERT INTO notes (content, user_id) VALUES (?, ?)",
+            (note, user_id),
+        )
         return "یادداشت ذخیره شد."
     return None
 
@@ -148,20 +173,22 @@ def _request_completion(api_key, model, messages):
     return answer.strip()
 
 
-def respond(db, message):
+def respond(db, message, user_id="local"):
     """Save a user message, answer a local command or request a model reply."""
     if not isinstance(message, str) or not message.strip():
         raise ValueError("message must be a non-empty string")
+    if not isinstance(user_id, str) or not user_id:
+        raise ValueError("user_id must be a non-empty string")
     message = message.strip()
     initialize_database(db)
     config = get_config()
 
-    _save_message(db, "user", message)
+    _save_message(db, "user", message, user_id)
     db.commit()
 
-    reply = _local_reply(db, message, config["model"])
+    reply = _local_reply(db, message, config["model"], user_id)
     if reply is not None:
-        _save_message(db, "assistant", reply)
+        _save_message(db, "assistant", reply, user_id)
         db.commit()
         return reply
 
@@ -169,11 +196,14 @@ def respond(db, message):
         raise EngineError("GROQ_API_KEY is not configured.")
 
     history = db.execute(
-        "SELECT role, content FROM messages ORDER BY id DESC LIMIT 12"
+        "SELECT role, content FROM messages WHERE user_id = ? "
+        "ORDER BY id DESC LIMIT 12",
+        (user_id,),
     ).fetchall()
     history.reverse()
     notes = db.execute(
-        "SELECT content FROM notes ORDER BY id DESC LIMIT 10"
+        "SELECT content FROM notes WHERE user_id = ? ORDER BY id DESC LIMIT 10",
+        (user_id,),
     ).fetchall()
     note_context = "\n".join(f"- {row[0]}" for row in notes) or "(no saved notes)"
     messages = [
@@ -184,6 +214,6 @@ def respond(db, message):
         *({"role": role, "content": content} for role, content in history),
     ]
     reply = _request_completion(config["api_key"], config["model"], messages)
-    _save_message(db, "assistant", reply)
+    _save_message(db, "assistant", reply, user_id)
     db.commit()
     return reply
