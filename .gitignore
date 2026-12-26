@@ -4,3 +4,8 @@ alpha_memory.db-shm
 alpha_memory.db-wal
 __pycache__/
 *.py[cod]
+android-app/.gradle/
+android-app/**/build/
+android-app/local.properties
+*.jks
+*.keystore

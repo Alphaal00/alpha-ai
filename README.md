@@ -23,3 +23,13 @@ The SQLite database (`alpha_memory.db`) is created beside the application.
 - `یادداشت <متن>` — save a note
 - `حافظه` — show the 10 most recent notes
 - `وضعیت` — show model, memory, core, and message-count status
+
+## Android app
+
+A native Android client is in [`android-app`](android-app/README.md). It calls
+the `/chat` API over HTTPS and never contains the Groq key. The Python server
+must be deployed behind HTTPS before configuring a release build. Do not expose
+the current unauthenticated chat endpoint directly to the internet without
+upstream rate limits, quotas, and monitoring; requests to the API can incur
+provider charges. The included CI build is unsigned and is not ready for Play
+Console upload.
