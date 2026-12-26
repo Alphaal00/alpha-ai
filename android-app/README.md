@@ -27,33 +27,47 @@ For Android Studio, open this directory as a Gradle project and set
 property. If the value is missing, the app explains that it cannot connect.
 Plain HTTP endpoints are rejected; Android cleartext traffic is disabled.
 
-## Build a Play bundle
+## Signed release workflow
 
-Configure the service and build an unsigned bundle for local testing:
+The [`android-release.yml`](../.github/workflows/android-release.yml) workflow
+builds a signed APK and AAB only when every required GitHub Actions secret is
+present and the public HTTPS backend reports healthy. It uses Android SDK 36,
+JDK 17, and Gradle 8.13; runs the Python and Android unit-test tasks; verifies
+both signatures and confirms both files use the same upload certificate; then
+uploads the signed files as a 30-day GitHub Actions artifact.
 
-```sh
-export API_BASE_URL="https://your-real-api-host.example"
-gradle :app:bundleRelease
-```
+The workflow requires these exact Actions secrets:
 
-The output is `app/build/outputs/bundle/release/app-release.aab`. An unsigned
-bundle cannot be uploaded to Google Play.
+- `ALPHA_KEYSTORE_BASE64` — base64-encoded, owner-created persistent upload
+  keystore
+- `ALPHA_STORE_PASSWORD` — keystore password
+- `ALPHA_KEY_PASSWORD` — upload-key password
+- `ALPHA_KEY_ALIAS` — alias of the existing upload key
+- `API_BASE_URL` — public HTTPS origin for the backend, without `/chat`
 
-Create and safeguard a private upload keystore outside the repository. Supply
-its path and passwords only in your local shell or a protected signing system:
+Create the upload keystore once on the owner's trusted computer and keep a
+secure backup. Encode that same file locally (for example, `base64 -w 0
+alpha-upload.jks` on Linux) and enter the result directly in **Repository
+Settings → Secrets and variables → Actions**. Add the passwords, alias, and
+HTTPS backend URL there as separate secrets. Never add their values, the
+keystore, or a base64 copy of it to source, commits, workflow inputs, or issue
+comments. The workflow checks secret presence and prints missing secret names
+only; it never prints their values or the API URL.
 
-```sh
-export ALPHA_STORE_FILE="/secure/path/alpha-upload.jks"
-export ALPHA_STORE_PASSWORD="..."
-export ALPHA_KEY_ALIAS="alpha-upload"
-export ALPHA_KEY_PASSWORD="..."
-gradle :app:bundleRelease
-```
+Run **Actions → Signed Android release → Run workflow** to build and download
+signed artifacts without publishing a GitHub Release. Push the `v6.0.0` tag
+only after reviewing the release candidate; that successful build creates a
+GitHub Release with the APK and AAB attached. The normal `android-build.yml`
+workflow remains an unsigned PR/CI build and its artifact is not a store
+release.
 
-Back up the keystore and passwords securely. Never commit them or place them
-in the Android package, source, or public CI logs. The GitHub Actions workflow
-only verifies compilation and produces an unsigned CI artifact.
-See [SIGNING.fa.md](SIGNING.fa.md) for the Persian step-by-step signing guide.
+The app identity remains `com.mohammadamin.alphaai60`. Retain the same upload
+keystore, alias, and passwords for every update. Google Play App Signing is
+recommended: the owner's upload key signs each AAB, while Google manages the
+app-signing key. Google Play submission is not automated here and requires the
+owner's Play Console access and explicit approval.
+
+See [SIGNING.fa.md](SIGNING.fa.md) for the owner-focused Persian setup steps.
 
 The Android application ID is `com.mohammadamin.alphaai60`; changing it after
 the first Play upload creates a different app. Before submission, configure

@@ -33,3 +33,13 @@ the current unauthenticated chat endpoint directly to the internet without
 upstream rate limits, quotas, and monitoring; requests to the API can incur
 provider charges. The included CI build is unsigned and is not ready for Play
 Console upload.
+
+For signed delivery, configure the five owner-managed GitHub Actions secrets
+and use `.github/workflows/android-release.yml`. It checks the live HTTPS
+backend, restores the existing upload keystore only in temporary runner
+storage, runs tests, verifies the APK/AAB signatures and shared certificate,
+and uploads the signed outputs. A successful `v6.0.0` tag build also creates a
+GitHub Release. It does not publish to Google Play; that requires the owner's
+Play Console credentials and explicit approval. See
+[`android-app/SIGNING.fa.md`](android-app/SIGNING.fa.md) for the Persian owner
+setup guide.
