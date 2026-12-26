@@ -53,6 +53,7 @@ gradle :app:bundleRelease
 Back up the keystore and passwords securely. Never commit them or place them
 in the Android package, source, or public CI logs. The GitHub Actions workflow
 only verifies compilation and produces an unsigned CI artifact.
+See [SIGNING.fa.md](SIGNING.fa.md) for the Persian step-by-step signing guide.
 
 The Android application ID is `com.mohammadamin.alphaai60`; changing it after
 the first Play upload creates a different app. Before submission, configure
