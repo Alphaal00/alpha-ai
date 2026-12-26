@@ -55,6 +55,7 @@ jobs:
           :app:bundleRelease
       - uses: actions/upload-artifact@v4
         with:
+      
           name: alpha-ai-android-ci
           path: |
             android-app/app/build/outputs/apk/debug/app-debug.apk
