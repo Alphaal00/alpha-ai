@@ -42,12 +42,22 @@ jobs:
             exit 1
           fi
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
-      - name: Build release bundle
+      - name: Run backend tests and syntax checks
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 -m py_compile auth_service.py engine.py server.py
+      - name: Test and build Android APK and bundle
         working-directory: android-app
-        run: gradle --no-daemon :app:bundleRelease
+        run: >-
+          gradle --no-daemon
+          :app:testDebugUnitTest
+          :app:assembleDebug
+          :app:bundleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: alpha-ai-unsigned-aab
-          path: android-app/app/build/outputs/bundle/release/app-release.aab
+          name: alpha-ai-android-ci
+          path: |
+            android-app/app/build/outputs/apk/debug/app-debug.apk
+            android-app/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 7

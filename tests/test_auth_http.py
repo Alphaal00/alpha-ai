@@ -1,0 +1,87 @@
+import json
+import threading
+from contextlib import closing
+import unittest
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+import auth_service
+import engine
+import server
+
+
+class AuthHTTPTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_db = Path("/tmp") / f"alpha-auth-http-{threading.get_ident()}.db"
+        self.temp_db.unlink(missing_ok=True)
+        self.previous_db = engine.DATABASE_PATH
+        engine.DATABASE_PATH = self.temp_db
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.AlphaAIHandler)
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = f"http://127.0.0.1:{self.httpd.server_port}"
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.thread.join()
+        engine.DATABASE_PATH = self.previous_db
+        self.temp_db.unlink(missing_ok=True)
+        Path(str(self.temp_db) + "-wal").unlink(missing_ok=True)
+        Path(str(self.temp_db) + "-shm").unlink(missing_ok=True)
+
+    def _post(self, path, payload, token=None):
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        request = Request(
+            self.base + path,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        return urlopen(request)
+
+    def test_chat_rejects_unauthenticated_requests_without_saving(self):
+        with self.assertRaises(HTTPError) as raised:
+            self._post("/chat", {"message": "hello"})
+        self.assertEqual(raised.exception.code, 401)
+        with closing(engine.connect_db()) as db:
+            engine.initialize_database(db)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM messages").fetchone()[0], 0)
+
+    def test_chat_and_notes_are_isolated_by_verified_supabase_user(self):
+        with patch.object(
+            auth_service, "authenticate",
+            side_effect=[
+                {"id": "user-a", "email_confirmed": True},
+                {"id": "user-b", "email_confirmed": True},
+            ],
+        ):
+            with self._post("/chat", {"message": "یادداشت الف"}, "token-a") as response:
+                self.assertEqual(json.load(response)["reply"], "یادداشت ذخیره شد.")
+            with self._post("/chat", {"message": "یادداشت ب"}, "token-b") as response:
+                self.assertEqual(json.load(response)["reply"], "یادداشت ذخیره شد.")
+
+        with closing(engine.connect_db()) as db:
+            engine.initialize_database(db)
+            self.assertEqual(
+                db.execute("SELECT COUNT(*) FROM notes WHERE user_id = 'user-a'").fetchone()[0],
+                1,
+            )
+            self.assertEqual(
+                db.execute("SELECT COUNT(*) FROM notes WHERE user_id = 'user-b'").fetchone()[0],
+                1,
+            )
+
+    def test_auth_me_requires_bearer_token(self):
+        with self.assertRaises(HTTPError) as raised:
+            urlopen(self.base + "/auth/me")
+        self.assertEqual(raised.exception.code, 401)
+
+
+if __name__ == "__main__":
+    unittest.main()

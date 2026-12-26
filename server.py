@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import engine
+import auth_service
 
 UI_PATH = Path(__file__).with_name("ui_6.html")
 MAX_REQUEST_BYTES = 64 * 1024
@@ -24,7 +25,7 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
@@ -35,6 +36,109 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _read_json_body(self):
+        content_type = self.headers.get("Content-Type", "")
+        if content_type.split(";", 1)[0].strip().lower() != "application/json":
+            self._send_json(415, {"error": "Content-Type must be application/json."})
+            return None
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            self._send_json(400, {"error": "A valid Content-Length is required."})
+            return None
+        if length < 0 or length > MAX_REQUEST_BYTES:
+            self._send_json(413, {"error": "Request body is too large."})
+            return None
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._send_json(400, {"error": "Request body must be valid JSON."})
+            return None
+        if not isinstance(payload, dict):
+            self._send_json(400, {"error": "Request body must be a JSON object."})
+            return None
+        return payload
+
+    def _bearer_token(self):
+        scheme, separator, token = self.headers.get("Authorization", "").partition(" ")
+        if not separator or scheme.lower() != "bearer" or not token.strip():
+            raise auth_service.AuthError(401, "Sign in to continue.", "unauthorized")
+        return token.strip()
+
+    def _send_auth_error(self, error):
+        self._send_json(
+            error.status,
+            {"error": str(error), "code": error.code},
+        )
+
+    def _client_ip(self):
+        # Do not trust X-Forwarded-For; deployments behind a proxy must rate-limit
+        # at the trusted proxy or configure a trusted client-address adapter.
+        return self.client_address[0]
+
+    def _handle_auth_post(self, path, payload):
+        with closing(engine.connect_db()) as db:
+            if path == "/auth/register":
+                result = auth_service.register(
+                    db, payload.get("email"), payload.get("password"), self._client_ip()
+                )
+                self._send_json(201, result)
+                return
+            if path == "/auth/login":
+                result = auth_service.login(
+                    db, payload.get("email"), payload.get("password"), self._client_ip()
+                )
+                self._send_json(200, result)
+                return
+            if path == "/auth/refresh":
+                self._send_json(200, auth_service.refresh(payload.get("refresh_token")))
+                return
+            if path == "/auth/recover":
+                self._send_json(
+                    200,
+                    auth_service.forgot_password(
+                        db, payload.get("email"), self._client_ip()
+                    ),
+                )
+                return
+            if path == "/auth/resend-verification":
+                self._send_json(
+                    200,
+                    auth_service.resend_verification(
+                        db, payload.get("email"), self._client_ip()
+                    ),
+                )
+                return
+            if path == "/auth/verify":
+                self._send_json(
+                    200,
+                    auth_service.verify_email(
+                        db,
+                        payload.get("token_hash"),
+                        payload.get("type"),
+                        self._client_ip(),
+                    ),
+                )
+                return
+            if path == "/auth/logout":
+                self._send_json(200, auth_service.logout(self._bearer_token()))
+                return
+            if path == "/auth/profile":
+                token = self._bearer_token()
+                auth_service.authenticate(token)
+                self._send_json(
+                    200, {"user": auth_service.update_profile(token, payload.get("display_name"))}
+                )
+                return
+            if path == "/auth/password":
+                token = self._bearer_token()
+                auth_service.authenticate(token)
+                self._send_json(
+                    200, auth_service.update_password(token, payload.get("password"))
+                )
+                return
+        self._send_json(404, {"error": "Not found."})
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -76,38 +180,47 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             except sqlite3.Error:
                 self._send_json(503, {"engine": engine.ENGINE_NAME, "status": "unhealthy"})
             return
+        if path == "/auth/me":
+            try:
+                user = auth_service.authenticate(self._bearer_token())
+                self._send_json(200, {"user": user})
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            return
         self._send_json(404, {"error": "Not found."})
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/chat":
+        path = urlsplit(self.path).path
+        if path.startswith("/auth/"):
+            payload = self._read_json_body()
+            if payload is None:
+                return
+            try:
+                self._handle_auth_post(path, payload)
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except sqlite3.Error:
+                self._send_json(500, {"error": "Could not access authentication storage."})
+            return
+        if path != "/chat":
             self._send_json(404, {"error": "Not found."})
             return
-        content_type = self.headers.get("Content-Type", "")
-        if content_type.split(";", 1)[0].strip().lower() != "application/json":
-            self._send_json(415, {"error": "Content-Type must be application/json."})
+        payload = self._read_json_body()
+        if payload is None:
             return
-        try:
-            length = int(self.headers.get("Content-Length", ""))
-        except ValueError:
-            self._send_json(400, {"error": "A valid Content-Length is required."})
-            return
-        if length < 0 or length > MAX_REQUEST_BYTES:
-            self._send_json(413, {"error": "Request body is too large."})
-            return
-        try:
-            payload = json.loads(self.rfile.read(length).decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            self._send_json(400, {"error": "Request body must be valid JSON."})
-            return
-        if not isinstance(payload, dict) or not isinstance(payload.get("message"), str):
+        if not isinstance(payload.get("message"), str):
             self._send_json(400, {"error": "JSON body must include a string message."})
             return
         if not payload["message"].strip():
             self._send_json(400, {"error": "Message must not be empty."})
             return
         try:
+            user = auth_service.authenticate(self._bearer_token())
             with closing(engine.connect_db()) as db:
-                reply = engine.respond(db, payload["message"])
+                reply = engine.respond(db, payload["message"], user_id=user["id"])
+        except auth_service.AuthError as error:
+            self._send_auth_error(error)
+            return
         except engine.EngineError as error:
             self._send_json(502, {"error": str(error)})
             return
@@ -132,6 +245,7 @@ def main():
     port = int(os.environ.get("PORT", "8765"))
     with closing(engine.connect_db()) as db:
         engine.initialize_database(db)
+        auth_service.initialize_auth_schema(db)
     server = AlphaAIServer(("0.0.0.0", port), AlphaAIHandler)
     print(f"{engine.ENGINE_NAME} listening on 0.0.0.0:{port}")
     try:
