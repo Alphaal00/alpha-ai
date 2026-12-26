@@ -20,6 +20,15 @@ class PreflightError(ValueError):
     pass
 
 
+class HTTPSOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+        if urllib.parse.urlsplit(new_url).scheme.lower() != "https":
+            raise PreflightError("The HTTPS backend redirected to an insecure URL.")
+        return super().redirect_request(
+            request, file_pointer, code, message, headers, new_url
+        )
+
+
 def missing_secrets(environment):
     return [name for name in REQUIRED_SECRETS if not environment.get(name, "").strip()]
 
@@ -63,6 +72,8 @@ def check_backend(value, opener=urllib.request.urlopen):
         method="GET",
     )
     try:
+        if opener is urllib.request.urlopen:
+            opener = urllib.request.build_opener(HTTPSOnlyRedirectHandler()).open
         with opener(request, timeout=20) as response:
             body = response.read(64 * 1024 + 1)
             if len(body) > 64 * 1024:

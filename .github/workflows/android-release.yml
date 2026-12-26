@@ -111,7 +111,7 @@ jobs:
           test -s "$apk"
           test -s "$aab"
 
-          apksigner verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt" 2>&1
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt" 2>&1
           apk_digest="$(sed -nE 's/.*certificate SHA-256 digest: ([[:xdigit:]]+).*/\1/p' "$RUNNER_TEMP/apk-signature.txt" | head -n 1 | tr '[:upper:]' '[:lower:]')"
           if [[ -z "$apk_digest" ]]; then
             echo "APK signature certificate could not be verified." >&2

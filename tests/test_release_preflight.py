@@ -1,12 +1,14 @@
 import json
 import sys
 import unittest
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".github" / "scripts"))
 
 from release_preflight import (  # noqa: E402
     REQUIRED_SECRETS,
+    HTTPSOnlyRedirectHandler,
     PreflightError,
     check_backend,
     missing_secrets,
@@ -44,6 +46,14 @@ class ReleasePreflightTests(unittest.TestCase):
         for url in ("http://api.example.test", "https://user:pass@api.example.test"):
             with self.subTest(url=url), self.assertRaises(PreflightError):
                 validate_api_base_url(url)
+
+    def test_rejects_https_health_redirect_to_http(self):
+        handler = HTTPSOnlyRedirectHandler()
+        request = urllib.request.Request("https://api.example.test/health")
+        with self.assertRaises(PreflightError):
+            handler.redirect_request(
+                request, None, 302, "Found", {}, "http://api.example.test/health"
+            )
 
     def test_requires_the_expected_online_health_response(self):
         verify_health_payload(
