@@ -34,7 +34,7 @@ final class AuthTokenStore implements AuthApi.TokenStore {
         keyStore.load(null);
     }
 
-    synchronized void save(JSONObject session) throws GeneralSecurityException {
+    public synchronized void save(JSONObject session) throws GeneralSecurityException {
         SecretKey key = getOrCreateKey();
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, key);
@@ -48,7 +48,7 @@ final class AuthTokenStore implements AuthApi.TokenStore {
         }
     }
 
-    synchronized JSONObject load() throws GeneralSecurityException {
+    public synchronized JSONObject load() throws GeneralSecurityException {
         String encoded = preferences.getString(VALUE, null);
         if (encoded == null) {
             return null;
@@ -86,7 +86,7 @@ final class AuthTokenStore implements AuthApi.TokenStore {
         }
     }
 
-    synchronized void clear() throws GeneralSecurityException {
+    public synchronized void clear() throws GeneralSecurityException {
         if (!preferences.edit().remove(VALUE).commit()) {
             throw new GeneralSecurityException("Could not clear the stored session.");
         }
