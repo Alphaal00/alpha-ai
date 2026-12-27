@@ -43,7 +43,14 @@ class ReleasePreflightTests(unittest.TestCase):
         )
 
     def test_rejects_http_and_embedded_credentials(self):
-        for url in ("http://api.example.test", "https://user:pass@api.example.test"):
+        for url in (
+            "http://api.example.test",
+            "https://user:pass@api.example.test",
+            "https://api.example.test/chat",
+            "https://api.example.test/health",
+            "https://api.example.test/api/v1",
+            "https://api.example.test?debug=1",
+        ):
             with self.subTest(url=url), self.assertRaises(PreflightError):
                 validate_api_base_url(url)
 

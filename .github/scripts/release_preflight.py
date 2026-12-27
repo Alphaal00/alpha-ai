@@ -46,10 +46,13 @@ def validate_api_base_url(value):
         or not parsed.hostname
         or parsed.username is not None
         or parsed.password is not None
+        or parsed.path not in ("", "/")
         or parsed.query
         or parsed.fragment
     ):
-        raise PreflightError("API_BASE_URL must be a public HTTPS URL without credentials, query, or fragment.")
+        raise PreflightError(
+            "API_BASE_URL must be a public HTTPS server origin without credentials, path, query, or fragment."
+        )
     return value.strip().rstrip("/")
 
 
