@@ -19,7 +19,7 @@ path such as `/chat` or `/health`, a query, or a fragment. For example:
 
 ```sh
 export API_BASE_URL="https://api.example.com"
-gradle :app:installDebug
+./gradlew :app:installDebug
 ```
 
 For Android Studio, open this directory as a Gradle project and set

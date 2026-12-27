@@ -180,7 +180,7 @@ jobs:
           ALPHA_KEY_PASSWORD: ${{ secrets.ALPHA_KEY_PASSWORD }}
           ALPHA_KEY_ALIAS: ${{ secrets.ALPHA_KEY_ALIAS }}
         run: >-
-          gradle --no-daemon
+          ./gradlew --no-daemon
           :app:testReleaseUnitTest
           :app:assembleRelease
           :app:bundleRelease

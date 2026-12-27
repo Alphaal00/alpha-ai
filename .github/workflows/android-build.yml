@@ -48,7 +48,7 @@ jobs:
       - name: Test and build Android debug APK
         working-directory: android-app
         run: |
-          gradle --no-daemon \
+          ./gradlew --no-daemon \
             :app:testDebugUnitTest \
             :app:testReleaseUnitTest \
             :app:assembleDebug
