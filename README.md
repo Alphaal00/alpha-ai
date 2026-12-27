@@ -75,12 +75,12 @@ for 7 days). It does not build or label an AAB as a release.
 
 For signed delivery, configure the five owner-managed GitHub Actions secrets
 and manually run `.github/workflows/android-release.yml`. It checks the live
-HTTPS backend, identifies and validates the existing owner keystore and key
-credentials, runs Python and Android release tests, builds
-`app-release.apk` and `app-release.aab`, verifies their structure and
-signatures against the owner's keystore certificate, and uploads
-`alpha-ai-6.0-signed-android` for 30 days. Do not create the `v6.0.0` tag or
-GitHub Release until the signed build has passed and the owner has approved
-release; a successful tag-triggered run creates a GitHub Release. It does not
-publish to Google Play. See [`android-app/SIGNING.fa.md`](android-app/SIGNING.fa.md)
-for the owner setup guide.
+HTTPS backend, validates the existing owner keystore and key credentials,
+runs Python and Android release tests, builds `app-release.apk` and
+`app-release.aab`, verifies their signatures, and uploads
+`alpha-ai-6.0-signed-android` for 30 days. With the `publish_internal` option
+enabled and a configured Google Play service-account secret, the same run can
+upload the signed AAB to internal testing. After testing, the owner promotes
+that release to production manually in Play Console. Store listing and privacy
+requirements must be completed by the owner. See
+[`android-app/SIGNING.fa.md`](android-app/SIGNING.fa.md) for setup steps.

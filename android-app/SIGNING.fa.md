@@ -63,7 +63,7 @@ base64 -w 0 /مسیر/به/کلید-اصلی-مالک
 مرحله‌ها در خلاصهٔ همان GitHub Actions run ثبت می‌شود. خطاها فقط نام متغیر یا
 علت را اعلام می‌کنند؛ مقدار Secret یا رمز در log چاپ نمی‌شود.
 
-## ۴. دریافت فایل‌ها و انتشار
+## ۴. دریافت فایل‌ها و انتشار در GitHub
 
 از صفحهٔ Actions، اجرای موفق **Signed Android release** را باز کنید و artifact
 `alpha-ai-6.0-signed-android` را دانلود کنید. APK برای نصب آزمایشی روی گوشی
@@ -80,3 +80,39 @@ Application ID برابر `com.mohammadamin.alphaai60`، نام برنامه `AL
 نسخه `6.0`، رابط فارسی RTL، Supabase Auth و اتصال Backend حفظ می‌شوند. سرور
 باید مستقل از Android روی HTTPS فعال باشد؛ Groq API key هرگز در برنامهٔ
 Android قرار نمی‌گیرد.
+
+## ۵. آماده‌سازی و تست داخلی Google Play
+
+این مخزن فقط برنامهٔ Android دارد. فایل AAB برای Google Play است؛ فایل APK
+برای نصب مستقیم و بررسی امضاست و برای بارگذاری در Play لازم نیست. انتشار
+Apple App Store به برنامهٔ iOS جداگانه و حساب Apple Developer نیاز دارد.
+
+پیش از بارگذاری خودکار:
+
+1. مالک برنامه در Play Console باید برنامه‌ای با شناسهٔ
+   `com.mohammadamin.alphaai60` ایجاد و اطلاعات اولیهٔ فروشگاه را تکمیل کند.
+2. اولین AAB را یک بار دستی از Play Console بارگذاری کنید، از همان upload key
+   استفاده کنید و Play App Signing را فعال کنید. API بارگذاری به برنامه‌ای
+   نیاز دارد که قبلاً در Console ساخته و مقداردهی شده باشد.
+3. در Google Cloud، Google Play Android Developer API را فعال و service
+   account بسازید. آن را در Play Console فقط با دسترسی انتشار موردنیاز برای
+   همین برنامه اضافه کنید.
+4. در GitHub، Environment با نام `google-play-internal` بسازید و JSON
+   credential را به‌عنوان Environment secret با نام
+   `PLAY_STORE_SERVICE_ACCOUNT_JSON` ثبت کنید؛ دسترسی deployment آن را فقط به
+   شاخهٔ `main` محدود کنید. فایل JSON یا مقدار آن را در مخزن یا گفتگو قرار
+   ندهید.
+5. از **Actions → Signed Android release → Run workflow**، گزینهٔ
+   `publish_internal` را فعال کنید. `version_code` باید از تمام version code
+   های قبلی در Play بزرگ‌تر باشد؛ مقدار پیش‌فرض ۲ فقط وقتی درست است که AAB
+   فعلی با کد ۱ ابتدا دستی بارگذاری شده باشد.
+
+پس از موفقیت تست داخلی و بررسی مالک، همان نسخه را در Play Console به track
+تولیدی ارتقا دهید. در این فرایند همان AAB تست‌شده ارتقا می‌یابد؛ دوباره
+ساخته یا بارگذاری نمی‌شود. انتشار عمومی را تا تأیید مالک و تکمیل اطلاعات
+فروشگاه انجام ندهید.
+
+`PRIVACY.md` پیش‌نویس است و placeholderهای نام اپراتور، ایمیل تماس، URL عمومی
+HTTPS و مدت نگهداری دارد. پیش از هرگونه ارسال به Google Play باید این موارد
+با اطلاعات واقعی تکمیل و سیاست حریم خصوصی منتشر شود؛ همچنین فرم Data safety،
+رده‌بندی محتوا، توضیحات و تصاویر فروشگاه باید در Play Console تکمیل شوند.

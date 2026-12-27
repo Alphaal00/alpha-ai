@@ -69,18 +69,30 @@ commits, workflow inputs, or issue comments. The workflow prints missing
 secret names only, never their values or the backend URL.
 
 Run **Actions → Signed Android release → Run workflow** to validate the owner
-keystore, build and download signed artifacts without publishing a GitHub
-Release. Review the workflow report, certificate fingerprint, and both
-artifacts before approving release. Only then may the owner push the
-`v6.0.0` tag; its successful signed build creates a GitHub Release with the
-APK and AAB attached. Google Play publishing remains a separate owner-approved
-step.
+keystore and build signed artifacts. Leave `publish_internal` disabled to build
+only, or enable it to upload the validated AAB to Google Play internal testing.
+Set `version_code` higher than every version already uploaded to Play. Only
+after testers and the owner approve the internal release should the owner
+promote that same release to production manually in Play Console.
+
+For internal-track publishing, first create the app in Play Console with the
+application ID below and upload the first signed AAB manually. Google Play
+requires the app to exist before the upload API can target it. Configure
+Google Play Android Developer API access and add the service account JSON as
+the `PLAY_STORE_SERVICE_ACCOUNT_JSON` secret in the GitHub Actions environment
+`google-play-internal`. Restrict that environment to the `main` branch and do
+not commit or print the credential.
+
+The workflow's default `version_code` is `2`, assuming the current version
+code `1` was used for the required first manual upload. If Play already has a
+higher version code, enter a still-higher value. Production is not uploaded by
+the workflow; promote the tested internal release manually to avoid
+re-uploading a version code that Play already accepted.
 
 The app identity remains `com.mohammadamin.alphaai60`. Retain the same upload
 keystore, alias, and passwords for every update. Google Play App Signing is
 recommended: the owner's upload key signs each AAB, while Google manages the
-app-signing key. Google Play submission is not automated here and requires the
-owner's Play Console access and explicit approval.
+app-signing key. The owner must approve production promotion in Play Console.
 
 See [SIGNING.fa.md](SIGNING.fa.md) for the owner-focused Persian setup steps.
 
@@ -88,9 +100,10 @@ The Android application ID is `com.mohammadamin.alphaai60`; changing it after
 the first Play upload creates a different app. Before submission, configure
 the final API host, verify Google's current target API requirements, create a
 store listing and screenshots, provide a public privacy-policy URL, complete
-the data-safety questionnaire, test the signed bundle, and use the owner’s
-Google Play Console account. Play publication requires those owner-controlled
-steps and is not performed by the build workflow.
+the data-safety questionnaire, and test the signed bundle. `PRIVACY.md` is a
+draft with placeholders and must be completed and published before Play
+submission. These owner-controlled Play Console steps cannot be completed by
+the build workflow.
 
 ## Backend and privacy requirements
 
