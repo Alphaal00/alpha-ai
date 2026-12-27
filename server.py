@@ -12,6 +12,12 @@ import engine
 import auth_service
 
 UI_PATH = Path(__file__).with_name("ui_6.html")
+LANDING_PATH = Path(__file__).with_name("download.html")
+PRIVACY_PATH = Path(__file__).with_name("privacy.html")
+APK_DOWNLOAD_URL = (
+    "https://github.com/MohammadAmin00/alpha-ai/releases/latest/"
+    "download/app-release.apk"
+)
 MAX_REQUEST_BYTES = 64 * 1024
 
 
@@ -145,6 +151,28 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def do_HEAD(self):
+        path = urlsplit(self.path).path
+        if path in ("/download", "/about"):
+            content = LANDING_PATH.read_bytes()
+        elif path in ("/privacy", "/privacy-policy"):
+            content = PRIVACY_PATH.read_bytes()
+        elif path == "/download/apk":
+            self.send_response(302)
+            self.send_header("Location", APK_DOWNLOAD_URL)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        else:
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == "/":
@@ -158,6 +186,36 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(content)))
             self.end_headers()
             self.wfile.write(content)
+            return
+        if path in ("/download", "/about"):
+            try:
+                content = LANDING_PATH.read_bytes()
+            except OSError:
+                self._send_json(500, {"error": "The download page is unavailable."})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+            return
+        if path in ("/privacy", "/privacy-policy"):
+            try:
+                content = PRIVACY_PATH.read_bytes()
+            except OSError:
+                self._send_json(500, {"error": "The privacy policy is unavailable."})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+            return
+        if path == "/download/apk":
+            self.send_response(302)
+            self.send_header("Location", APK_DOWNLOAD_URL)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
             return
         if path == "/health":
             try:
