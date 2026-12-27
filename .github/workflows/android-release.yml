@@ -2,6 +2,12 @@ name: Signed Android release
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub release tag"
+        required: true
+        default: "v6.0.0"
+        type: string
   push:
     tags:
       - "v6.0.0"
@@ -296,7 +302,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   github-release:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v6.0.0'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -310,6 +316,7 @@ jobs:
       - name: Create GitHub Release 6.0
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
         run: |
           apk="$(find dist -name app-release.apk -type f -print -quit)"
           aab="$(find dist -name app-release.aab -type f -print -quit)"
@@ -317,6 +324,6 @@ jobs:
             echo "Signed APK and AAB artifacts are required to publish the release." >&2
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" "$apk" "$aab" \
+          gh release create "$RELEASE_TAG" "$apk" "$aab" \
             --title "ALPHA AI 6.0" \
             --notes "Signed APK and Android App Bundle. Build tests, HTTPS backend preflight, and APK/AAB signing verification passed."
