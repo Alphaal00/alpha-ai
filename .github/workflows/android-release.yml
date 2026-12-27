@@ -308,6 +308,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v4
         with:
           name: alpha-ai-6.0-signed-android
@@ -324,6 +328,11 @@ jobs:
             echo "Signed APK and AAB artifacts are required to publish the release." >&2
             exit 1
           fi
-          gh release create "$RELEASE_TAG" "$apk" "$aab" \
-            --title "ALPHA AI 6.0" \
-            --notes "Signed APK and Android App Bundle. Build tests, HTTPS backend preflight, and APK/AAB signing verification passed."
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$apk" "$aab" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$apk" "$aab" \
+              --target "$GITHUB_SHA" \
+              --title "ALPHA AI 6.0" \
+              --notes "Signed APK and Android App Bundle. Build tests, HTTPS backend preflight, and APK/AAB signing verification passed."
+          fi
