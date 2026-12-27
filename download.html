@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <meta name="description" content="صفحه رسمی دانلود و معرفی ALPHA AI 6.0">
+  <title>ALPHA AI 6.0 | دانلود برنامه</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090d18;
+      --panel: rgba(16, 22, 37, .92);
+      --line: #26324b;
+      --text: #edf2ff;
+      --muted: #aab6ca;
+      --blue: #5794ed;
+      --blue-strong: #3977c9;
+      --green: #54d69b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      font-family: Tahoma, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 85% 5%, rgba(87, 148, 237, .18), transparent 28rem),
+        radial-gradient(circle at 15% 85%, rgba(84, 214, 155, .08), transparent 22rem),
+        var(--bg);
+      color: var(--text);
+    }
+    a { color: inherit; }
+    .shell { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 78px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+    .mark {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 1px solid #31588f;
+      border-radius: 13px;
+      background: #162b4c;
+      box-shadow: 0 12px 32px rgba(87, 148, 237, .12);
+    }
+    .nav-links { display: flex; gap: 20px; color: var(--muted); font-size: 14px; }
+    .nav-links a { text-decoration: none; }
+    .nav-links a:hover { color: var(--text); }
+    main {
+      display: grid;
+      grid-template-columns: 1.08fr .92fr;
+      align-items: center;
+      gap: 72px;
+      min-height: calc(100vh - 78px);
+      padding: 64px 0;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 18px;
+      color: #bed8ff;
+      font-size: 13px;
+    }
+    .eyebrow::before {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 14px rgba(84, 214, 155, .7);
+      content: "";
+    }
+    h1 { max-width: 680px; margin: 0 0 18px; font-size: clamp(38px, 7vw, 72px); line-height: 1.25; }
+    .lead { max-width: 610px; margin: 0 0 28px; color: var(--muted); font-size: clamp(16px, 2vw, 20px); line-height: 2; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .button {
+      display: inline-flex;
+      min-height: 54px;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 1px solid transparent;
+      border-radius: 14px;
+      padding: 0 22px;
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .button.primary { background: var(--blue); color: #07101f; box-shadow: 0 16px 42px rgba(87, 148, 237, .22); }
+    .button.primary:hover { background: #74a7f2; }
+    .button.secondary { border-color: var(--line); background: var(--panel); color: var(--text); }
+    .meta { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 22px; color: var(--muted); font-size: 13px; }
+    .phone-wrap { display: grid; place-items: center; }
+    .phone {
+      width: min(390px, 84vw);
+      aspect-ratio: 390 / 720;
+      border: 10px solid #171d2a;
+      border-radius: 38px;
+      background: #101625;
+      box-shadow: 0 34px 100px rgba(0, 0, 0, .55), 0 0 0 1px #303b55;
+      overflow: hidden;
+    }
+    .phone-bar { display: flex; align-items: center; gap: 10px; height: 76px; padding: 0 18px; border-bottom: 1px solid var(--line); }
+    .phone-mark { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 11px; background: #193155; }
+    .phone-title { font-size: 13px; }
+    .phone-copy { margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .chat { display: flex; flex-direction: column; gap: 12px; padding: 20px 16px; }
+    .bubble { max-width: 78%; border: 1px solid var(--line); border-radius: 15px 15px 4px 15px; padding: 11px 13px; font-size: 12px; line-height: 1.9; }
+    .bubble.bot { align-self: flex-end; background: #171f31; }
+    .bubble.user { align-self: flex-start; border-color: #31588f; background: #193155; border-radius: 15px 15px 15px 4px; }
+    footer { border-top: 1px solid var(--line); color: var(--muted); }
+    footer .shell { display: flex; justify-content: space-between; gap: 20px; padding: 24px 0; font-size: 13px; }
+    footer a { text-decoration: none; }
+    @media (max-width: 840px) {
+      main { grid-template-columns: 1fr; gap: 44px; padding: 44px 0; }
+      .phone-wrap { order: -1; }
+      .phone { width: min(320px, 78vw); }
+      .nav-links a:first-child { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav aria-label="ناوبری اصلی">
+      <div class="brand"><span class="mark">⚡</span><span>ALPHA AI</span></div>
+      <div class="nav-links">
+        <a href="/download">خانه</a>
+        <a href="/privacy">حریم خصوصی</a>
+      </div>
+    </nav>
+  </div>
+  <main class="shell">
+    <section>
+      <div class="eyebrow">نسخه ۶٫۰ برای اندروید</div>
+      <h1>هوشمندی همراه، به زبان فارسی</h1>
+      <p class="lead">ALPHA AI گفتگوهای فارسی را با حافظهٔ شخصی، ورود امن و ارتباط مستقیم با سرویس هوشمند ترکیب می‌کند.</p>
+      <div class="actions">
+        <a class="button primary" href="/download/apk">⬇ دانلود نسخه Android</a>
+        <a class="button secondary" href="/">ورود به نسخه وب</a>
+      </div>
+      <div class="meta">
+        <span>اندروید ۶ و بالاتر</span>
+        <span>حافظهٔ امنیتی اندروید</span>
+        <span>نسخه رسمی امضاشده</span>
+      </div>
+    </section>
+    <div class="phone-wrap" aria-hidden="true">
+      <div class="phone">
+        <div class="phone-bar">
+          <span class="phone-mark">⚡</span>
+          <div><div class="phone-title">ALPHA AI</div><div class="phone-copy">CORE 6.0: ONLINE</div></div>
+        </div>
+        <div class="chat">
+          <div class="bubble bot">سلام محمدامین؛ چطور می‌توانم کمکت کنم؟</div>
+          <div class="bubble user">یک برنامهٔ هوشمند فارسی برایم توضیح بده.</div>
+          <div class="bubble bot">می‌توانم گفتگو را حفظ کنم، یادداشت بسازم و پاسخ‌های مرتبط ارائه دهم.</div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer>
+    <div class="shell">
+      <span>© ALPHA AI 6.0</span>
+      <a href="/privacy">سیاست حریم خصوصی</a>
+    </div>
+  </footer>
+</body>
+</html>

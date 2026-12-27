@@ -6,7 +6,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 import auth_service
 import engine
@@ -14,6 +14,10 @@ import server
 
 
 class AuthHTTPTests(unittest.TestCase):
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
     def setUp(self):
         self.temp_db = Path("/tmp") / f"alpha-auth-http-{threading.get_ident()}.db"
         self.temp_db.unlink(missing_ok=True)
@@ -81,6 +85,38 @@ class AuthHTTPTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as raised:
             urlopen(self.base + "/auth/me")
         self.assertEqual(raised.exception.code, 401)
+
+    def test_download_page_is_available(self):
+        with urlopen(self.base + "/download") as response:
+            content = response.read().decode("utf-8")
+            self.assertEqual(response.status, 200)
+            self.assertIn("دانلود نسخه Android", content)
+            self.assertIn('href="/download/apk"', content)
+
+    def test_privacy_page_is_available(self):
+        with urlopen(self.base + "/privacy") as response:
+            content = response.read().decode("utf-8")
+            self.assertEqual(response.status, 200)
+            self.assertIn("سیاست حریم خصوصی", content)
+            self.assertIn("محمدامین صادقی", content)
+            self.assertIn("smhmdamyn355@gmail.com", content)
+            self.assertIn("https://alpha-ai.com/privacy", content)
+
+    def test_download_page_supports_head_requests(self):
+        request = Request(self.base + "/download", method="HEAD")
+        with urlopen(request) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.read(), b"")
+
+    def test_apk_download_redirects_to_latest_github_release(self):
+        opener = build_opener(self.NoRedirect())
+        with self.assertRaises(HTTPError) as raised:
+            opener.open(self.base + "/download/apk")
+        self.assertEqual(raised.exception.code, 302)
+        self.assertEqual(
+            raised.exception.headers["Location"],
+            "https://github.com/MohammadAmin00/alpha-ai/releases/latest/download/app-release.apk",
+        )
 
 
 if __name__ == "__main__":

@@ -1,8 +1,7 @@
-# ALPHA AI 6.0 privacy notice — draft
+# ALPHA AI 6.0 privacy notice
 
-This draft must be reviewed, completed with the operator's identity and contact
-information, and published at a stable public HTTPS URL before submitting the
-Android app to Google Play.
+This notice is published for the ALPHA AI 6.0 Android app at
+https://alpha-ai.com/privacy before Play submission.
 
 ## Information processed
 
@@ -20,12 +19,10 @@ message-deletion control; contact the operator below to request deletion.
 
 ## Contact and retention
 
-- Service operator: **[add legal or business name]**
-- Privacy contact: **[add monitored email address]**
-- Public privacy-policy URL: **[add the final HTTPS URL]**
+- Service operator: **محمدامین صادقی**
+- Privacy contact: **smhmdamyn355@gmail.com**
+- Privacy phone: **+98 917 608 1957**
+- Public privacy-policy URL: **https://alpha-ai.com/privacy**
 - Retention period: Messages and notes remain in the server database until
-  deleted by the operator or after a retention schedule is established.
-
-The operator must replace every bracketed placeholder, set a concrete retention
-and deletion process, and verify the statements against the deployed service
-and Groq's current terms before publication.
+  manually deleted by the operator. Users may request deletion through the
+  privacy contact.
