@@ -69,15 +69,18 @@ the `/chat` API over HTTPS and never contains the Groq key. The Python server
 must be deployed behind HTTPS before configuring a release build. Do not expose
 the current unauthenticated chat endpoint directly to the internet without
 upstream rate limits, quotas, and monitoring; requests to the API can incur
-provider charges. The included CI build is unsigned and is not ready for Play
-Console upload.
+provider charges. The regular `android-build.yml` workflow is test-only: it
+builds and uploads a debug APK artifact (`alpha-ai-android-debug-ci`, retained
+for 7 days). It does not build or label an AAB as a release.
 
 For signed delivery, configure the five owner-managed GitHub Actions secrets
-and use `.github/workflows/android-release.yml`. It checks the live HTTPS
-backend, restores the existing upload keystore only in temporary runner
-storage, runs tests, verifies the APK/AAB signatures and shared certificate,
-and uploads the signed outputs. A successful `v6.0.0` tag build also creates a
-GitHub Release. It does not publish to Google Play; that requires the owner's
-Play Console credentials and explicit approval. See
-[`android-app/SIGNING.fa.md`](android-app/SIGNING.fa.md) for the Persian owner
-setup guide.
+and manually run `.github/workflows/android-release.yml`. It checks the live
+HTTPS backend, identifies and validates the existing owner keystore and key
+credentials, runs Python and Android release tests, builds
+`app-release.apk` and `app-release.aab`, verifies their structure and
+signatures against the owner's keystore certificate, and uploads
+`alpha-ai-6.0-signed-android` for 30 days. Do not create the `v6.0.0` tag or
+GitHub Release until the signed build has passed and the owner has approved
+release; a successful tag-triggered run creates a GitHub Release. It does not
+publish to Google Play. See [`android-app/SIGNING.fa.md`](android-app/SIGNING.fa.md)
+for the owner setup guide.

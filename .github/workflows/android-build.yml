@@ -26,34 +26,35 @@ jobs:
           gradle-version: "8.13"
 
       - name: Install Android SDK
+        shell: bash
         run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-
-          yes | "$SDKMANAGER" --licenses || true
-
-          "$SDKMANAGER" \
-            "platform-tools" \
-            "platforms;android-36" \
-            "build-tools;36.0.0"
+          set -euo pipefail
+          sdkmanager_path="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager_path" ]]; then
+            sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -mindepth 3 -maxdepth 3 -type f -name sdkmanager -print -quit)"
+          fi
+          if [[ -z "$sdkmanager_path" || ! -x "$sdkmanager_path" ]]; then
+            echo "Could not find sdkmanager under ANDROID_HOME/cmdline-tools." >&2
+            exit 1
+          fi
+          "$sdkmanager_path" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Run backend tests
         run: |
           python3 -m unittest discover -s tests -v
           python3 -m py_compile auth_service.py engine.py server.py
 
-      - name: Build APK and AAB
+      - name: Test and build Android debug APK
         working-directory: android-app
         run: |
           gradle --no-daemon \
             :app:testDebugUnitTest \
-            :app:assembleDebug \
-            :app:bundleRelease
+            :app:assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ALPHA-AI-6.0
-          path: |
-            android-app/app/build/outputs/apk/debug/app-debug.apk
-            android-app/app/build/outputs/bundle/release/app-release.aab
+          name: alpha-ai-android-debug-ci
+          path: android-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7

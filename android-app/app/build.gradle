@@ -5,19 +5,36 @@ plugins {
 def apiBaseUrl = providers.gradleProperty("API_BASE_URL")
         .orElse(providers.environmentVariable("API_BASE_URL"))
         .getOrElse("")
+def parsedApiBaseUrl = null
+if (apiBaseUrl) {
+    try {
+        parsedApiBaseUrl = new java.net.URI(apiBaseUrl)
+    } catch (Exception ignored) {
+        throw new GradleException("API_BASE_URL must be a valid HTTPS base URL.")
+    }
+    if (!"https".equalsIgnoreCase(parsedApiBaseUrl.scheme)
+            || !parsedApiBaseUrl.host
+            || parsedApiBaseUrl.userInfo != null
+            || !(parsedApiBaseUrl.path in ["", "/"])
+            || parsedApiBaseUrl.query != null
+            || parsedApiBaseUrl.fragment != null) {
+        throw new GradleException("API_BASE_URL must be an HTTPS server origin without a path.")
+    }
+}
 def signingValues = [
         "ALPHA_STORE_FILE",
+        "ALPHA_STORE_TYPE",
         "ALPHA_STORE_PASSWORD",
         "ALPHA_KEY_ALIAS",
         "ALPHA_KEY_PASSWORD"
 ].collectEntries { name -> [(name): System.getenv(name)] }
 def hasSigningValues = signingValues.values().any { it != null && !it.isBlank() }
 
-if (apiBaseUrl && !apiBaseUrl.startsWith("https://")) {
-    throw new GradleException("API_BASE_URL must use HTTPS.")
-}
 if (hasSigningValues && signingValues.values().any { it == null || it.isBlank() }) {
     throw new GradleException("All ALPHA_* signing environment variables must be set together.")
+}
+if (hasSigningValues && !(signingValues["ALPHA_STORE_TYPE"] in ["JKS", "PKCS12"])) {
+    throw new GradleException("ALPHA_STORE_TYPE must be JKS or PKCS12.")
 }
 
 android {
@@ -46,6 +63,7 @@ android {
         if (hasSigningValues) {
             release {
                 storeFile file(signingValues["ALPHA_STORE_FILE"])
+                storeType signingValues["ALPHA_STORE_TYPE"]
                 storePassword signingValues["ALPHA_STORE_PASSWORD"]
                 keyAlias signingValues["ALPHA_KEY_ALIAS"]
                 keyPassword signingValues["ALPHA_KEY_PASSWORD"]

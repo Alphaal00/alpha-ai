@@ -1,101 +1,82 @@
-# ساخت کلید امضا و AAB برای Google Play
+# راهنمای امضای انتشار ALPHA AI 6.0
 
-این راهنما برای امضای امن نسخه با GitHub Actions و حفظ کلید ثابت مالک است.
-کلید را روی رایانهٔ مورداعتماد خودتان **یک‌بار** بسازید و تا تمام نسخه‌های
-بعدی همان فایل، رمزها و alias را نگه دارید. فایل keystore و رمزها را در مخزن
-Git، پیام‌رسان، issue یا چت ارسال نکنید. برای اپ جدید، در Play Console از
-**Google Play App Signing** استفاده کنید؛ کلید این راهنما upload key است و
-کلید app-signing را Google مدیریت می‌کند.
+این فرایند فقط باید از **کلید انتشار اصلی و موجود مالک** استفاده کند. کلید
+جدید نسازید، فایل کلید را جایگزین نکنید و رمزها یا alias آن را تغییر ندهید؛
+به‌روزرسانی‌های بعدی باید با همان کلید امضا شوند. فایل keystore، رمزها و
+مقدار base64 آن را در Git، issue، پیام‌رسان یا چت قرار ندهید.
 
-## ۱. ساخت upload keystore
+## ۱. بررسی کلید اصلی
 
-با JDK 17، در ترمینال این دستور را اجرا کنید. `keytool` برای رمز و اطلاعات
-گواهی سؤال می‌کند؛ رمز قوی انتخاب کنید و آن را در جای امن نگه دارید.
+روی رایانهٔ مورداعتماد مالک، نوع واقعی keystore و alias را با JDK 17 بررسی
+کنید. دستور از شما رمز را به‌صورت تعاملی می‌پرسد:
 
 ```sh
-keytool -genkeypair -v \
-  -keystore "$HOME/alpha-ai-upload.jks" \
-  -storetype JKS \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -alias alpha-ai-upload
+keytool -list -v -keystore /مسیر/به/کلید-اصلی-مالک
 ```
 
-از keystore و رمزهای آن نسخهٔ پشتیبان امن تهیه کنید. اگر کلید upload گم شود،
-بازیابی آن مستلزم طی‌کردن فرایند Google Play است.
+نوع `JKS` یا `PKCS12` و alias فعلی را از خروجی `keytool` ببینید و مطمئن شوید
+alias انتشار از نوع `PrivateKeyEntry` است. رمز keystore و رمز کلید ممکن است
+متفاوت باشند؛ مقادیر فعلی هر دو را نگه دارید. اگر فایل کلید اصلی یا رمزهای
+آن در دسترس نیست، ساخت انتشار امضاشده را متوقف کنید و از مالک بخواهید همان
+نسخهٔ پشتیبان اصلی را بازیابی کند؛ کلید جایگزین تولید نکنید.
 
-## ۲. افزودن Secrets به GitHub
+## ۲. تنظیم پنج GitHub Actions Secret
 
-فایل را در رایانهٔ خودتان base64 کنید؛ خروجی این فرمان را فقط مستقیماً در
-رابط تنظیمات GitHub وارد کنید:
+فایل اصلی را روی رایانهٔ خودتان base64 کنید؛ خروجی را فقط مستقیماً در فرم
+امن GitHub وارد کنید:
 
 ```sh
-base64 -w 0 "$HOME/alpha-ai-upload.jks"
+base64 -w 0 /مسیر/به/کلید-اصلی-مالک
 ```
 
-در مخزن GitHub به مسیر **Settings → Secrets and variables → Actions** بروید
-و این پنج مورد را به‌عنوان Repository secrets بسازید:
+در [صفحهٔ ثبت مستقیم Secrets مخزن](https://github.com/MohammadAmin00/alpha-ai/settings/secrets/actions/new)
+این پنج Repository secret را بسازید:
 
 | نام Secret | مقدار |
 | --- | --- |
-| `ALPHA_KEYSTORE_BASE64` | خروجی base64 فایل upload keystore |
-| `ALPHA_STORE_PASSWORD` | رمز keystore |
-| `ALPHA_KEY_PASSWORD` | رمز کلید |
-| `ALPHA_KEY_ALIAS` | `alpha-ai-upload` یا alias انتخابی شما |
-| `API_BASE_URL` | نشانی عمومی HTTPS backend، بدون `/chat` |
+| `ALPHA_KEYSTORE_BASE64` | خروجی base64 همان فایل keystore اصلی |
+| `ALPHA_STORE_PASSWORD` | رمز فعلی keystore |
+| `ALPHA_KEY_PASSWORD` | رمز فعلی کلید خصوصی |
+| `ALPHA_KEY_ALIAS` | alias واقعی کلید اصلی |
+| `API_BASE_URL` | origin عمومی HTTPS، مانند `https://api.example.com` |
 
-مقادیر را در workflow، command line، issue یا گزارش‌ها چاپ نکنید. workflow
-در صورت نبود Secrets متوقف می‌شود و فقط نام موارد ناقص را اعلام می‌کند. فایل
-کلید را بعد از decode در فضای موقت runner با مجوز محدود قرار می‌دهد و پس از
-اجرا حذف می‌کند؛ کلید خصوصی را در repository نگه نمی‌دارد.
+`API_BASE_URL` باید فقط origin سرور باشد؛ مسیرهایی مانند `/chat`، `/health`،
+هر مسیر دیگر، query و fragment را وارد نکنید. کلید Groq و تنظیمات Supabase
+فقط روی Backend می‌مانند و Secretهای انتشار Android نیستند.
 
-## ۳. بررسی و ساخت AAB و APK امضاشده
+## ۳. ساخت آزمایشی در برابر ساخت انتشار
 
-ابتدا در GitHub، **Actions → Signed Android release → Run workflow** را اجرا
-کنید. پیش از ساخت، workflow به `/health` روی نشانی HTTPS درخواست می‌فرستد؛
-سرور باید در پاسخ JSON مقدار `engine` برابر `ALPHA AI 6.0` و `status` برابر
-`online` بدهد. اگر Pinggy یا تونل موقت استفاده می‌کنید باید هنگام بررسی و
-استفاده از اپ فعال باشد؛ برای انتشار عمومی دامنهٔ پایدار توصیه می‌شود.
+- **Android build** اجرا می‌کند: Python tests، تست‌های Android debug و ساخت
+  `app-debug.apk`. artifact آن `alpha-ai-android-debug-ci` است و فقط برای
+  آزمایش است؛ AAB انتشار تولید نمی‌کند.
+- **Signed Android release** را از **Actions → Signed Android release → Run
+  workflow** اجرا کنید. این اجرا Secrets و پاسخ واقعی `GET /health` را بررسی
+  می‌کند؛ پاسخ Backend باید HTTP 200، `engine: ALPHA AI 6.0` و `status: online`
+  داشته باشد. سپس Python tests و syntax، نوع keystore، هر دو رمز و PrivateKeyEntry
+  را اعتبارسنجی می‌کند، تست انتشار Android را اجرا و
+  `app-release.apk` و `app-release.aab` را می‌سازد.
 
-workflow آزمون‌های Python و Gradle را اجرا می‌کند، APK و AAB را با همان کلید
-می‌سازد، امضای هر دو را بررسی و گواهی‌هایشان را با هم مقایسه می‌کند، سپس
-آن‌ها را به‌عنوان Actions artifact بارگذاری می‌کند. در اجرای دستی، GitHub
-Release ساخته نمی‌شود.
+پیش از بارگذاری، workflow صحت ساختار AAB، امضای APK با `apksigner`، امضای AAB
+با `jarsigner` و تطابق SHA-256 هر دو گواهی با گواهی کلید اصلی مالک را کنترل
+می‌کند. فقط در صورت موفقیت تمام کنترل‌ها artifact
+`alpha-ai-6.0-signed-android` را برای ۳۰ روز بارگذاری می‌کند. جدول نتیجهٔ
+مرحله‌ها در خلاصهٔ همان GitHub Actions run ثبت می‌شود. خطاها فقط نام متغیر یا
+علت را اعلام می‌کنند؛ مقدار Secret یا رمز در log چاپ نمی‌شود.
 
-## ۴. انتشار GitHub Release 6.0
+## ۴. دریافت فایل‌ها و انتشار
 
-پس از بررسی artifact امضاشده و تکمیل آزمون‌ها، مالک پروژه از نسخهٔ تأییدشده
-تگ `v6.0.0` را push می‌کند. workflow با موفقیت دوباره تست و امضا را بررسی
-می‌کند و سپس GitHub Release با APK و AAB می‌سازد. اگر هر مرحله شکست بخورد،
-Release ایجاد نمی‌شود.
+از صفحهٔ Actions، اجرای موفق **Signed Android release** را باز کنید و artifact
+`alpha-ai-6.0-signed-android` را دانلود کنید. APK برای نصب آزمایشی روی گوشی
+است؛ AAB فایل بسته‌بندی انتشار Google Play است و مستقیماً روی گوشی نصب
+نمی‌شود.
 
-انتشار در Google Play خودکار نیست. بارگذاری و انتشار در Play Console فقط
-پس از آماده‌شدن صفحهٔ فروشگاه، سیاست حریم خصوصی و Data safety، و با دسترسی و
-تأیید مالک حساب Play Console انجام می‌شود.
+تا زمانی که workflow موفق نشده و مالک گواهی و هر دو فایل را بررسی و تأیید
+نکرده است، تگ انتشار یا GitHub Release نسازید. پس از تأیید مالک، تگ
+`v6.0.0` workflow امضاشده را اجرا می‌کند و تنها پس از موفقیت همهٔ بررسی‌ها
+GitHub Release با APK و AAB ایجاد می‌شود. انتشار در Google Play خودکار نیست
+و به دسترسی و تأیید جداگانهٔ مالک Play Console نیاز دارد.
 
-## ساخت محلی اختیاری
-
-اگر لازم است فایل را محلی بسازید، نشانی HTTPS و رمزها را فقط در همان نشست
-ترمینال تنظیم کنید؛ مقادیر را در تاریخچهٔ فرمان، فایل tracked، یا گزارش
-عمومی قرار ندهید:
-
-```sh
-cd android-app
-export API_BASE_URL="https://نشانی-واقعی-سرور"
-export ALPHA_STORE_FILE="$HOME/alpha-ai-upload.jks"
-export ALPHA_KEY_ALIAS="alpha-ai-upload"
-read -rsp "رمز keystore: " ALPHA_STORE_PASSWORD; echo
-read -rsp "رمز کلید: " ALPHA_KEY_PASSWORD; echo
-export ALPHA_STORE_PASSWORD ALPHA_KEY_PASSWORD
-gradle :app:bundleRelease
-unset ALPHA_STORE_PASSWORD ALPHA_KEY_PASSWORD
-```
-
-فایل خروجی در این مسیر ساخته می‌شود:
-
-```text
-app/build/outputs/bundle/release/app-release.aab
-```
-
-خروجی GitHub Actions این workflow امضاشده است؛ artifact workflow قدیمی
-`android-build.yml` همچنان unsigned است و برای بارگذاری در Play Console
-مناسب نیست.
+Application ID برابر `com.mohammadamin.alphaai60`، نام برنامه `ALPHA AI`،
+نسخه `6.0`، رابط فارسی RTL، Supabase Auth و اتصال Backend حفظ می‌شوند. سرور
+باید مستقل از Android روی HTTPS فعال باشد؛ Groq API key هرگز در برنامهٔ
+Android قرار نمی‌گیرد.

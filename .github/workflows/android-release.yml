@@ -17,6 +17,28 @@ jobs:
         with:
           ref: ${{ github.ref }}
 
+      - name: Verify required release secrets
+        id: required_secrets
+        env:
+          ALPHA_KEYSTORE_BASE64: ${{ secrets.ALPHA_KEYSTORE_BASE64 }}
+          ALPHA_STORE_PASSWORD: ${{ secrets.ALPHA_STORE_PASSWORD }}
+          ALPHA_KEY_PASSWORD: ${{ secrets.ALPHA_KEY_PASSWORD }}
+          ALPHA_KEY_ALIAS: ${{ secrets.ALPHA_KEY_ALIAS }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: python3 .github/scripts/release_preflight.py --check-secrets
+
+      - name: Verify public HTTPS backend
+        id: backend
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: python3 .github/scripts/release_preflight.py --check-backend
+
+      - name: Run Python tests and syntax checks
+        id: python_checks
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 -m py_compile auth_service.py engine.py server.py .github/scripts/release_preflight.py
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -31,23 +53,11 @@ jobs:
           cmdline-tools-version: "15859902"
           packages: "platform-tools"
 
-      - name: Verify required release secrets
-        env:
-          ALPHA_KEYSTORE_BASE64: ${{ secrets.ALPHA_KEYSTORE_BASE64 }}
-          ALPHA_STORE_PASSWORD: ${{ secrets.ALPHA_STORE_PASSWORD }}
-          ALPHA_KEY_PASSWORD: ${{ secrets.ALPHA_KEY_PASSWORD }}
-          ALPHA_KEY_ALIAS: ${{ secrets.ALPHA_KEY_ALIAS }}
-          API_BASE_URL: ${{ secrets.API_BASE_URL }}
-        run: python3 .github/scripts/release_preflight.py --check-secrets
-
-      - name: Verify public HTTPS backend
-        env:
-          API_BASE_URL: ${{ secrets.API_BASE_URL }}
-        run: python3 .github/scripts/release_preflight.py --check-backend
-
       - name: Install Android SDK components
+        id: sdk
         shell: bash
         run: |
+          set -euo pipefail
           sdkmanager_path="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [[ ! -x "$sdkmanager_path" ]]; then
             sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -mindepth 3 -maxdepth 3 -type f -name sdkmanager -print -quit)"
@@ -58,41 +68,96 @@ jobs:
           fi
           "$sdkmanager_path" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Run backend tests and syntax checks
-        run: |
-          python3 -m unittest discover -s tests -v
-          python3 -m py_compile engine.py server.py
-
-      - name: Restore upload keystore to runner temporary storage
+      - name: Restore and validate owner upload keystore
+        id: keystore
         env:
           ALPHA_KEYSTORE_BASE64: ${{ secrets.ALPHA_KEYSTORE_BASE64 }}
+          ALPHA_STORE_PASSWORD: ${{ secrets.ALPHA_STORE_PASSWORD }}
+          ALPHA_KEY_PASSWORD: ${{ secrets.ALPHA_KEY_PASSWORD }}
+          ALPHA_KEY_ALIAS: ${{ secrets.ALPHA_KEY_ALIAS }}
         shell: bash
         run: |
           set -euo pipefail
           keystore_dir="$(mktemp -d "$RUNNER_TEMP/alpha-release.XXXXXX")"
-          keystore_file="$keystore_dir/upload-keystore.jks"
-          if ! printf '%s' "$ALPHA_KEYSTORE_BASE64" | base64 --decode > "$keystore_file" 2>/dev/null; then
-            rm -f "$keystore_file"
-            rmdir "$keystore_dir"
-            echo "ALPHA_KEYSTORE_BASE64 is not valid base64." >&2
-            exit 1
-          fi
-          if [[ ! -s "$keystore_file" ]]; then
-            rm -f "$keystore_file"
-            rmdir "$keystore_dir"
-            echo "Decoded upload keystore is empty." >&2
-            exit 1
-          fi
-          chmod 600 "$keystore_file"
+          keystore_file="$keystore_dir/upload-keystore"
+          printf 'keystore_file=%s\n' "$keystore_file" >> "$GITHUB_OUTPUT"
           {
             printf 'ALPHA_STORE_FILE=%s\n' "$keystore_file"
             printf 'ALPHA_KEYSTORE_DIR=%s\n' "$keystore_dir"
           } >> "$GITHUB_ENV"
 
+          if ! printf '%s' "$ALPHA_KEYSTORE_BASE64" | base64 --decode > "$keystore_file" 2>/dev/null; then
+            echo "Keystore restore failed: ALPHA_KEYSTORE_BASE64 is not valid base64." >&2
+            exit 1
+          fi
+          if [[ ! -s "$keystore_file" ]]; then
+            echo "Keystore restore failed: ALPHA_KEYSTORE_BASE64 decoded to an empty file." >&2
+            exit 1
+          fi
+          chmod 600 "$keystore_file"
+
+          if ! keytool_output="$(LC_ALL=C keytool -list -v \
+            -keystore "$keystore_file" \
+            -storepass:env ALPHA_STORE_PASSWORD 2>"$RUNNER_TEMP/keytool-keystore.err")"; then
+            echo "Keystore validation failed: ALPHA_KEYSTORE_BASE64 data or ALPHA_STORE_PASSWORD is invalid." >&2
+            exit 1
+          fi
+          store_type="$(printf '%s\n' "$keytool_output" | sed -nE 's/^Keystore type: (JKS|PKCS12)$/\1/p' | head -n 1)"
+          if [[ -z "$store_type" ]]; then
+            echo "Keystore validation failed: unsupported or unidentified JKS/PKCS12 format in ALPHA_KEYSTORE_BASE64." >&2
+            exit 1
+          fi
+
+          if ! key_entry="$(LC_ALL=C keytool -list -v \
+            -keystore "$keystore_file" \
+            -storetype "$store_type" \
+            -storepass:env ALPHA_STORE_PASSWORD \
+            -alias "$ALPHA_KEY_ALIAS" 2>"$RUNNER_TEMP/keytool-alias.err")"; then
+            echo "Keystore validation failed: ALPHA_KEY_ALIAS does not identify an accessible entry." >&2
+            exit 1
+          fi
+          if ! grep -Fxq 'Entry type: PrivateKeyEntry' <<< "$key_entry"; then
+            echo "Keystore validation failed: ALPHA_KEY_ALIAS is not a PrivateKeyEntry." >&2
+            exit 1
+          fi
+
+          if ! keytool -certreq \
+            -keystore "$keystore_file" \
+            -storetype "$store_type" \
+            -storepass:env ALPHA_STORE_PASSWORD \
+            -keypass:env ALPHA_KEY_PASSWORD \
+            -alias "$ALPHA_KEY_ALIAS" \
+            -file "$RUNNER_TEMP/alpha-key-validation.csr" \
+            >"$RUNNER_TEMP/keytool-key.err" 2>&1; then
+            echo "Keystore validation failed: ALPHA_KEY_PASSWORD is invalid for ALPHA_KEY_ALIAS." >&2
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/alpha-key-validation.csr"
+
+          if ! keytool -exportcert \
+            -keystore "$keystore_file" \
+            -storetype "$store_type" \
+            -storepass:env ALPHA_STORE_PASSWORD \
+            -alias "$ALPHA_KEY_ALIAS" \
+            -file "$RUNNER_TEMP/alpha-upload-certificate.der" \
+            >"$RUNNER_TEMP/keytool-export.err" 2>&1; then
+            echo "Keystore validation failed: unable to export certificate for ALPHA_KEY_ALIAS." >&2
+            exit 1
+          fi
+          certificate_sha256="$(sha256sum "$RUNNER_TEMP/alpha-upload-certificate.der" | awk '{print tolower($1)}')"
+          {
+            printf 'store_type=%s\n' "$store_type"
+            printf 'certificate_sha256=%s\n' "$certificate_sha256"
+          } >> "$GITHUB_OUTPUT"
+          echo "Owner keystore validated: $store_type format, ALPHA_KEY_ALIAS is a PrivateKeyEntry, and both passwords are valid."
+
       - name: Build signed release APK and AAB
+        id: android_build
         working-directory: android-app
         env:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          ALPHA_STORE_FILE: ${{ steps.keystore.outputs.keystore_file }}
+          ALPHA_STORE_TYPE: ${{ steps.keystore.outputs.store_type }}
           ALPHA_STORE_PASSWORD: ${{ secrets.ALPHA_STORE_PASSWORD }}
           ALPHA_KEY_PASSWORD: ${{ secrets.ALPHA_KEY_PASSWORD }}
           ALPHA_KEY_ALIAS: ${{ secrets.ALPHA_KEY_ALIAS }}
@@ -102,7 +167,10 @@ jobs:
           :app:assembleRelease
           :app:bundleRelease
 
-      - name: Verify APK and AAB signatures
+      - name: Verify APK and AAB structure and signatures
+        id: signature_verification
+        env:
+          ALPHA_EXPECTED_CERT_SHA256: ${{ steps.keystore.outputs.certificate_sha256 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -111,14 +179,32 @@ jobs:
           test -s "$apk"
           test -s "$aab"
 
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt" 2>&1
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt" 2>&1 || {
+            echo "APK signature verification failed." >&2
+            exit 1
+          }
           apk_digest="$(sed -nE 's/.*certificate SHA-256 digest: ([[:xdigit:]]+).*/\1/p' "$RUNNER_TEMP/apk-signature.txt" | head -n 1 | tr '[:upper:]' '[:lower:]')"
           if [[ -z "$apk_digest" ]]; then
             echo "APK signature certificate could not be verified." >&2
             exit 1
           fi
 
-          if ! unzip -Z1 "$aab" | grep -Eiq '^META-INF/[^/]+\.(RSA|DSA|EC)$'; then
+          if ! unzip -t "$aab" > "$RUNNER_TEMP/aab-zip-test.txt" 2>&1; then
+            echo "AAB archive structure is corrupt." >&2
+            exit 1
+          fi
+          entries="$(unzip -Z1 "$aab")"
+          for required_entry in BundleConfig.pb base/manifest/AndroidManifest.xml; do
+            if ! grep -Fxq "$required_entry" <<< "$entries"; then
+              echo "AAB is missing required entry: $required_entry." >&2
+              exit 1
+            fi
+          done
+          if ! grep -Eq '^base/dex/classes([0-9]+)?\.dex$' <<< "$entries"; then
+            echo "AAB is missing compiled Android bytecode." >&2
+            exit 1
+          fi
+          if ! grep -Eiq '^META-INF/[^/]+\.(RSA|DSA|EC)$' <<< "$entries"; then
             echo "AAB does not contain a signing certificate." >&2
             exit 1
           fi
@@ -128,14 +214,31 @@ jobs:
             exit 1
           fi
           aab_digest="$(keytool -printcert -jarfile "$aab" 2>/dev/null | awk '/SHA256:/ {gsub(/:/, "", $2); print tolower($2); exit}')"
-          if [[ -z "$aab_digest" || "$apk_digest" != "$aab_digest" ]]; then
-            echo "APK and AAB are not signed with the same upload certificate." >&2
+          if [[ -z "$aab_digest" || "$apk_digest" != "$aab_digest" || "$apk_digest" != "$ALPHA_EXPECTED_CERT_SHA256" ]]; then
+            echo "APK/AAB certificate mismatch: outputs do not match the validated owner keystore certificate." >&2
             exit 1
           fi
-          echo "APK and AAB signatures verified and use the same certificate."
+          echo "APK and AAB are valid, signed with the validated owner keystore, and have matching SHA-256 certificates."
           echo "Upload certificate SHA-256: $apk_digest"
 
+      - name: Remove temporary upload keystore
+        if: always()
+        id: cleanup
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${ALPHA_STORE_FILE:-}" && -f "$ALPHA_STORE_FILE" ]]; then
+            rm -f "$ALPHA_STORE_FILE"
+          fi
+          if [[ -n "${ALPHA_KEYSTORE_DIR:-}" && -d "$ALPHA_KEYSTORE_DIR" ]]; then
+            rmdir "$ALPHA_KEYSTORE_DIR"
+          fi
+          rm -f "$RUNNER_TEMP/alpha-upload-certificate.der" \
+            "$RUNNER_TEMP/alpha-key-validation.csr" \
+            "$RUNNER_TEMP"/keytool-*.err
+
       - name: Upload signed APK and AAB
+        id: upload_artifact
         uses: actions/upload-artifact@v4
         with:
           name: alpha-ai-6.0-signed-android
@@ -145,16 +248,34 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Remove temporary upload keystore
+      - name: Write release validation report
         if: always()
-        shell: bash
+        env:
+          SECRETS_RESULT: ${{ steps.required_secrets.outcome }}
+          BACKEND_RESULT: ${{ steps.backend.outcome }}
+          PYTHON_RESULT: ${{ steps.python_checks.outcome }}
+          SDK_RESULT: ${{ steps.sdk.outcome }}
+          KEYSTORE_RESULT: ${{ steps.keystore.outcome }}
+          ANDROID_RESULT: ${{ steps.android_build.outcome }}
+          SIGNATURE_RESULT: ${{ steps.signature_verification.outcome }}
+          CLEANUP_RESULT: ${{ steps.cleanup.outcome }}
+          ARTIFACT_RESULT: ${{ steps.upload_artifact.outcome }}
         run: |
-          if [[ -n "${ALPHA_STORE_FILE:-}" && -f "$ALPHA_STORE_FILE" ]]; then
-            rm -f "$ALPHA_STORE_FILE"
-          fi
-          if [[ -n "${ALPHA_KEYSTORE_DIR:-}" && -d "$ALPHA_KEYSTORE_DIR" ]]; then
-            rmdir "$ALPHA_KEYSTORE_DIR" 2>/dev/null || true
-          fi
+          {
+            echo "## ALPHA AI 6.0 signed Android release"
+            echo ""
+            echo "| Stage | Result |"
+            echo "| --- | --- |"
+            echo "| Required secrets | ${SECRETS_RESULT:-not run} |"
+            echo "| HTTPS backend /health | ${BACKEND_RESULT:-not run} |"
+            echo "| Python tests and syntax | ${PYTHON_RESULT:-not run} |"
+            echo "| Android SDK 36 | ${SDK_RESULT:-not run} |"
+            echo "| Owner keystore and credentials | ${KEYSTORE_RESULT:-not run} |"
+            echo "| Release tests, APK, and AAB | ${ANDROID_RESULT:-not run} |"
+            echo "| Structure, signatures, and certificate match | ${SIGNATURE_RESULT:-not run} |"
+            echo "| Temporary key removal | ${CLEANUP_RESULT:-not run} |"
+            echo "| Signed artifact upload | ${ARTIFACT_RESULT:-not run} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   github-release:
     if: github.event_name == 'push' && github.ref == 'refs/tags/v6.0.0'
