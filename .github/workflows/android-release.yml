@@ -8,6 +8,16 @@ on:
         required: true
         default: "v6.0.0"
         type: string
+      publish_internal:
+        description: Upload the signed AAB to the Google Play internal testing track
+        required: true
+        type: boolean
+        default: false
+      version_code:
+        description: Version code higher than every version already uploaded to Google Play
+        required: true
+        type: number
+        default: 2
   push:
     tags:
       - "v6.0.0"
@@ -17,6 +27,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -180,6 +191,7 @@ jobs:
         working-directory: android-app
         env:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          APP_VERSION_CODE: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.version_code) || '1' }}
           ALPHA_STORE_FILE: ${{ steps.keystore.outputs.keystore_file }}
           ALPHA_STORE_TYPE: ${{ steps.keystore.outputs.store_type }}
           ALPHA_STORE_PASSWORD: ${{ secrets.ALPHA_STORE_PASSWORD }}
@@ -187,6 +199,7 @@ jobs:
           ALPHA_KEY_ALIAS: ${{ secrets.ALPHA_KEY_ALIAS }}
         run: >-
           gradle --no-daemon
+          -PVERSION_CODE="$APP_VERSION_CODE"
           :app:testReleaseUnitTest
           :app:assembleRelease
           :app:bundleRelease
@@ -300,6 +313,48 @@ jobs:
             echo "| Temporary key removal | ${CLEANUP_RESULT:-not run} |"
             echo "| Signed artifact upload | ${ARTIFACT_RESULT:-not run} |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-google-play-internal:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_internal
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: google-play-internal
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: alpha-ai-6.0-signed-android
+          path: release-artifacts
+
+      - name: Verify Google Play service account secret
+        env:
+          PLAY_STORE_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          try:
+              credentials = json.loads(os.environ["PLAY_STORE_SERVICE_ACCOUNT_JSON"])
+          except (KeyError, json.JSONDecodeError):
+              sys.exit("PLAY_STORE_SERVICE_ACCOUNT_JSON is missing or invalid JSON.")
+
+          required = ("type", "client_email", "private_key")
+          if not isinstance(credentials, dict) or credentials.get("type") != "service_account" or any(
+              not credentials.get(field) for field in required[1:]
+          ):
+              sys.exit("PLAY_STORE_SERVICE_ACCOUNT_JSON is not a service account credential.")
+          PY
+
+      - name: Upload signed AAB to internal testing
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+          packageName: com.mohammadamin.alphaai60
+          releaseFiles: release-artifacts/bundle/release/app-release.aab
+          tracks: internal
+          status: completed
 
   github-release:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
