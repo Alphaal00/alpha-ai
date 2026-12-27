@@ -96,17 +96,35 @@ jobs:
           fi
           chmod 600 "$keystore_file"
 
+          # JKS starts with FEEDFEED; PKCS12 is an ASN.1 sequence. keytool confirms the detected type below.
+          file_header="$(od -An -tx1 -N4 "$keystore_file" | tr -d ' \n')"
+          case "$file_header" in
+            feedfeed) detected_store_type="JKS" ;;
+            30*) detected_store_type="PKCS12" ;;
+            *)
+              echo "Keystore validation failed: ALPHA_KEYSTORE_BASE64 is not a JKS or PKCS12 keystore." >&2
+              exit 1
+              ;;
+          esac
+
           if ! keytool_output="$(LC_ALL=C keytool -list -v \
             -keystore "$keystore_file" \
+            -storetype "$detected_store_type" \
             -storepass:env ALPHA_STORE_PASSWORD 2>"$RUNNER_TEMP/keytool-keystore.err")"; then
-            echo "Keystore validation failed: ALPHA_KEYSTORE_BASE64 data or ALPHA_STORE_PASSWORD is invalid." >&2
+            if grep -Eiq 'password was incorrect|tampered with|UnrecoverableKeyException' \
+              "$RUNNER_TEMP/keytool-keystore.err"; then
+              echo "Keystore validation failed: ALPHA_STORE_PASSWORD is incorrect for the detected $detected_store_type keystore." >&2
+            else
+              echo "Keystore validation failed: ALPHA_KEYSTORE_BASE64 is corrupt or not a valid $detected_store_type keystore." >&2
+            fi
             exit 1
           fi
-          store_type="$(printf '%s\n' "$keytool_output" | sed -nE 's/^Keystore type: (JKS|PKCS12)$/\1/p' | head -n 1)"
-          if [[ -z "$store_type" ]]; then
-            echo "Keystore validation failed: unsupported or unidentified JKS/PKCS12 format in ALPHA_KEYSTORE_BASE64." >&2
+          keytool_store_type="$(printf '%s\n' "$keytool_output" | sed -nE 's/^Keystore type: (JKS|PKCS12)$/\1/p' | head -n 1)"
+          if [[ "$keytool_store_type" != "$detected_store_type" ]]; then
+            echo "Keystore validation failed: keytool did not confirm the detected $detected_store_type format." >&2
             exit 1
           fi
+          store_type="$detected_store_type"
 
           if ! key_entry="$(LC_ALL=C keytool -list -v \
             -keystore "$keystore_file" \
