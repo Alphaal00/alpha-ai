@@ -46,9 +46,9 @@ base64 -w 0 /مسیر/به/کلید-اصلی-مالک
 
 ## ۳. ساخت آزمایشی در برابر ساخت انتشار
 
-- **Android build** اجرا می‌کند: Python tests، تست‌های Android debug و ساخت
-  `app-debug.apk`. artifact آن `alpha-ai-android-debug-ci` است و فقط برای
-  آزمایش است؛ AAB انتشار تولید نمی‌کند.
+- **Android build** تست‌های Python و Android debug و release را اجرا می‌کند و
+  فقط `app-debug.apk` می‌سازد. artifact آن `alpha-ai-android-debug-ci` است و
+  فقط برای آزمایش است؛ AAB انتشار تولید نمی‌کند.
 - **Signed Android release** را از **Actions → Signed Android release → Run
   workflow** اجرا کنید. این اجرا Secrets و پاسخ واقعی `GET /health` را بررسی
   می‌کند؛ پاسخ Backend باید HTTP 200، `engine: ALPHA AI 6.0` و `status: online`

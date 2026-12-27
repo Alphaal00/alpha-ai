@@ -30,7 +30,7 @@ Plain HTTP endpoints are rejected; Android cleartext traffic is disabled.
 ## Test-only CI output
 
 The regular `android-build.yml` workflow runs Python tests and Android debug
-unit tests, builds only `app-debug.apk`, and uploads it as
+and release unit tests, builds only `app-debug.apk`, and uploads it as
 `alpha-ai-android-debug-ci` for 7 days. This debug APK is for testing only;
 that workflow does not create a release AAB or a Play-ready package.
 
