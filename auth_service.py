@@ -392,19 +392,25 @@ def update_password(access_token, password):
     return {"password_updated": True}
 
 
-def google_authorize_url(challenge):
-    if not isinstance(challenge, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", challenge):
-        raise AuthError(400, "Invalid PKCE challenge.", "invalid_oauth")
-    auth_url, _ = _config()
-    redirect = os.environ.get("ALPHA_WEB_AUTH_REDIRECT_URL", "").strip()
-    parsed = urllib.parse.urlsplit(redirect)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.query or parsed.fragment:
-        raise AuthError(503, "Configure the HTTPS web OAuth callback.", "auth_not_configured")
-    params = urllib.parse.urlencode({"provider": "google", "redirect_to": redirect, "code_challenge": challenge, "code_challenge_method": "s256"})
-    return {"url": auth_url + "/authorize?" + params}
+def send_email_otp(db, email, client_ip):
+    """Send a six-digit email OTP for sign-in or account creation."""
+    email = normalize_email(email)
+    if not check_rate_limit(db, "email_otp_send", email, client_ip):
+        raise AuthError(429, "Too many attempts. Try again later.", "rate_limited")
+    _provider_request("/otp", {"email": email, "create_user": True})
+    return {"sent": True, "message": "If the address is eligible, a sign-in code has been sent."}
 
 
-def google_exchange(code, verifier):
-    if not isinstance(code, str) or not code or len(code) > 4096 or not isinstance(verifier, str) or not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", verifier):
-        raise AuthError(400, "Invalid OAuth callback.", "invalid_oauth")
-    return _session_response(_provider_request("/token?grant_type=pkce", {"auth_code": code, "code_verifier": verifier}))
+def verify_email_otp(db, email, token, client_ip):
+    """Verify a six-digit email OTP and return the authenticated session."""
+    email = normalize_email(email)
+    if not isinstance(token, str) or not re.fullmatch(r"\d{6}", token.strip()):
+        raise AuthError(400, "Enter the six-digit code from your email.", "invalid_otp")
+    if not check_rate_limit(db, "email_otp_verify", email, client_ip):
+        raise AuthError(429, "Too many attempts. Try again later.", "rate_limited")
+    result = _provider_request("/verify", {
+        "email": email,
+        "token": token.strip(),
+        "type": "email",
+    })
+    return _session_response(result)
