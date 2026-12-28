@@ -189,6 +189,9 @@
       <input id="password" name="password" type="password"
         autocomplete="current-password" required>
       <button id="login-button" type="submit">ورود</button>
+      <button id="register-button" type="button">ثبت‌نام</button>
+      <button id="resend-button" type="button">ارسال مجدد ایمیل تأیید</button>
+      <button id="recover-button" type="button">فراموشی رمز عبور</button>
     </form>
     <p id="auth-feedback" role="status" aria-live="polite" hidden></p>
   </main>
@@ -219,6 +222,7 @@
     const passwordInput = document.querySelector("#password");
     const loginButton = document.querySelector("#login-button");
     const authFeedback = document.querySelector("#auth-feedback");
+    const authActions = [loginButton, ...["register","resend","recover"].map(x=>document.querySelector(`#${x}-button`))];
     const appScreen = document.querySelector("#app-screen");
     const userEmail = document.querySelector("#user-email");
     const logoutButton = document.querySelector("#logout");
@@ -321,6 +325,7 @@
 
     function friendlyError(error) {
       const messagesByCode = {
+        auth_rejected: "درخواست رد شد؛ ایمیل را بررسی کنید و پیش از تلاش مجدد یک دقیقه صبر کنید.",
         unauthorized: "ایمیل یا رمز عبور درست نیست، یا نشست شما پایان یافته است.",
         invalid_email: "یک نشانی ایمیل معتبر وارد کنید.",
         invalid_password: "رمز عبور را وارد کنید.",
@@ -392,6 +397,31 @@
         loginButton.textContent = "ورود";
       }
     });
+
+    for (const [action, path] of [["register","/auth/register"],["resend","/auth/resend-verification"],["recover","/auth/recover"]]) {
+      document.querySelector(`#${action}-button`).addEventListener("click", async () => {
+        if (!emailInput.checkValidity()) { emailInput.reportValidity(); return; }
+        if (action === "register" && passwordInput.value.length < 6) {
+          showAuth("رمز عبور باید دست‌کم ۶ نویسه باشد."); return;
+        }
+        authActions.forEach(button => button.disabled = true);
+        showAuth("در حال ارسال درخواست…", "status");
+        try {
+          const body = {email: emailInput.value.trim()};
+          if (action === "register") body.password = passwordInput.value;
+          const result = await apiRequest(path, {body});
+          if (validSession(result.session)) {
+            saveSession(result.session);
+            const profile = await authenticatedRequest("/auth/me");
+            passwordInput.value = "";
+            showChat(profile.user);
+          } else {
+            showAuth(action === "register" ? "اگر حساب جدید باشد، پیوند تأیید به ایمیل ارسال می‌شود. برای حساب موجود، از بازیابی رمز یا ارسال مجدد تأیید استفاده کنید." : "درخواست پذیرفته شد. اگر حساب واجد شرایط باشد، ایمیل ارسال می‌شود؛ پوشه هرزنامه را نیز بررسی کنید.", "success");
+          }
+        } catch (error) { showAuth(friendlyError(error)); }
+        finally { authActions.forEach(button => button.disabled = false); }
+      });
+    }
 
     logoutButton.addEventListener("click", async () => {
       if (logoutButton.disabled) return;
