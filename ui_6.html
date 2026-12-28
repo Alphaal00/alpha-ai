@@ -188,7 +188,8 @@
       <label for="password">رمز عبور</label>
       <input id="password" name="password" type="password"
         autocomplete="current-password" required>
-      <button id="login-button" type="submit">ورود</button>
+      <button id="google-button" type="button">ادامه با Google</button>
+      <button id="login-button" type="submit">ورود با ایمیل</button>
       <button id="register-button" type="button">ثبت‌نام</button>
       <button id="resend-button" type="button">ارسال مجدد ایمیل تأیید</button>
       <button id="recover-button" type="button">فراموشی رمز عبور</button>
@@ -512,7 +513,36 @@
       }
     }
 
-    restoreSession();
+    const oauthKey = "alpha-google-verifier";
+    function base64url(bytes) {
+      return btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    }
+    document.querySelector("#google-button").addEventListener("click", async () => {
+      try {
+        const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
+        const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+        sessionStorage.setItem(oauthKey, verifier);
+        const result = await apiRequest("/auth/google/start", {body: {challenge}});
+        location.assign(result.url);
+      } catch (error) { showAuth(friendlyError(error)); }
+    });
+    async function initializeAuth() {
+      const params = new URLSearchParams(location.search);
+      const code = params.get("code");
+      const error = params.get("error");
+      if (code || error) {
+        history.replaceState(null, "", location.pathname);
+        const verifier = sessionStorage.getItem(oauthKey);
+        sessionStorage.removeItem(oauthKey);
+        if (error || !verifier) { showAuth("ورود با گوگل ناموفق بود. دوباره تلاش کنید."); return; }
+        try {
+          const result = await apiRequest("/auth/google/exchange", {body: {code, verifier}});
+          saveSession(result.session);
+        } catch (error) { showAuth(friendlyError(error)); return; }
+      }
+      await restoreSession();
+    }
+    initializeAuth();
   </script>
 </body>
 </html>
