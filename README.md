@@ -45,6 +45,7 @@ Variables, or in the ignored `.env` file locally) before enabling accounts:
 - `SUPABASE_AUTH_REDIRECT_URL=alphaai://auth-callback` — optional Android
   verification and password-recovery deep link
 - `GROQ_API_KEY` — stays on the Python server and is never sent to Android
+- `ALPHA_WEB_AUTH_REDIRECT_URL=https://alpha-ai-api-production.up.railway.app/` — exact HTTPS web callback; add this exact URL to Supabase Auth Redirect URLs and enable Google provider with credentials configured in Supabase.
 
 Railway provides `PORT`; do not hard-code a different port. The web client is
 served by the same Railway service as the API and uses same-origin requests.
@@ -74,6 +75,10 @@ access token to the existing protected `/chat` route; logged-out users see
 only the sign-in form. The web client displays login progress and Persian
 errors without exposing provider keys. Do not expose an unauthenticated chat
 proxy or Supabase service-role secret publicly. Serve the API only over HTTPS.
+
+## Google web sign-in
+
+The web client uses Google OAuth with PKCE. Configure Google as an enabled Supabase Auth provider and register the exact web callback URL in Supabase. Run `python -m unittest test_google_oauth` before deployment. Android Google sign-in is separate and is not included in this change.
 
 ## Android app
 
