@@ -161,6 +161,9 @@
       transition: background .15s, transform .15s;
     }
     button:hover:not(:disabled) { background: #4c8bed; transform: translateY(-1px); }
+    .auth-fallback { width: 100%; margin-top: 12px; text-align: right; }
+    .auth-fallback summary { cursor: pointer; color: #aab8cf; padding: 10px 4px; }
+    .auth-fallback[open] { display: grid; gap: 10px; }
     button:disabled { cursor: wait; opacity: .6; }
     @keyframes appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
     @media (max-width: 540px) {
@@ -186,14 +189,21 @@
       <label for="email">ایمیل</label>
       <input id="email" name="email" type="email" autocomplete="username"
         inputmode="email" dir="ltr" required>
-      <label for="password">رمز عبور</label>
-      <input id="password" name="password" type="password"
-        autocomplete="current-password" required>
-      <button id="google-button" type="button">ادامه با Google</button>
-      <button id="login-button" type="submit">ورود با ایمیل</button>
-      <button id="register-button" type="button">ثبت‌نام</button>
-      <button id="resend-button" type="button">ارسال مجدد ایمیل تأیید</button>
-      <button id="recover-button" type="button">فراموشی رمز عبور</button>
+      <button id="send-otp-button" type="button">دریافت کد ورود ایمیل</button>
+      <label for="otp-code">کد ۶ رقمی ایمیل</label>
+      <input id="otp-code" name="otp-code" type="text" inputmode="numeric"
+        autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" dir="ltr" hidden>
+      <button id="verify-otp-button" type="button" hidden>تأیید کد و ورود</button>
+      <details class="auth-fallback">
+        <summary>ورود با رمز عبور (روش جایگزین)</summary>
+        <label for="password">رمز عبور</label>
+        <input id="password" name="password" type="password"
+          autocomplete="current-password" required>
+        <button id="login-button" type="submit">ورود با رمز عبور</button>
+        <button id="register-button" type="button">ثبت‌نام</button>
+        <button id="resend-button" type="button">ارسال مجدد ایمیل تأیید</button>
+        <button id="recover-button" type="button">فراموشی رمز عبور</button>
+      </details>
     </form>
     <p id="auth-feedback" role="status" aria-live="polite" hidden></p>
   </main>
@@ -218,7 +228,7 @@
   </main>
   <script>
 
-    const english = {"برای ورود به گفتگوی امن خود وارد حساب کاربری شوید.":"Sign in to your account to access your secure chat.","ایمیل":"Email","رمز عبور":"Password","ادامه با Google":"Continue with Google","ورود با ایمیل":"Sign in with email","ثبت‌نام":"Sign up","ارسال مجدد ایمیل تأیید":"Resend verification email","فراموشی رمز عبور":"Forgot password?","موتور مستقل هوش مصنوعی":"Independent AI engine","آنلاین":"Online","خروج":"Sign out","سلام! من ALPHA AI 6.0 هستم. چطور می‌توانم کمکتان کنم؟":"Hello! I am ALPHA AI 6.0. How can I help you?","پیامتان را بنویسید...":"Write your message...","پیام شما":"Your message","ارسال پیام":"Send message","در حال ورود...":"Signing in...","در حال ارسال درخواست…":"Sending request…","در حال خروج...":"Signing out...","در حال فکر کردن…":"Thinking…","در حال بررسی نشست...":"Checking session...","ورود":"Sign in","با موفقیت از حساب خارج شدید.":"You have signed out successfully.","نشست شما پایان یافته است؛ دوباره وارد شوید.":"Your session has ended. Please sign in again.","درخواست انجام نشد. لطفاً دوباره تلاش کنید.":"Request failed. Please try again.","رمز عبور باید دست‌کم ۶ نویسه باشد.":"Password must contain at least 6 characters.","اگر حساب جدید باشد، پیوند تأیید به ایمیل ارسال می‌شود. برای حساب موجود، از بازیابی رمز یا ارسال مجدد تأیید استفاده کنید.":"If this is a new account, a verification link will be sent. For an existing account, use password recovery or resend verification.","درخواست پذیرفته شد. اگر حساب واجد شرایط باشد، ایمیل ارسال می‌شود؛ پوشه هرزنامه را نیز بررسی کنید.":"Request accepted. If eligible, you will receive an email; also check spam.","ورود با گوگل ناموفق بود. دوباره تلاش کنید.":"Google sign-in failed. Please try again.","برای ادامه وارد حساب شوید.":"Sign in to continue.","پاسخ سرور قابل خواندن نیست.":"Could not read the server response.","درخواست انجام نشد.":"Request failed.","ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.":"Could not connect to the server. Check your internet connection.","ایمیل یا رمز عبور درست نیست، یا نشست شما پایان یافته است.":"Incorrect email or password, or your session has expired.","ابتدا ایمیل خود را تأیید کنید.":"Please verify your email first.","یک نشانی ایمیل معتبر وارد کنید.":"Enter a valid email address.","رمز عبور را وارد کنید.":"Enter your password.","تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید.":"Too many requests. Please try again later.","ورود در سرور پیکربندی نشده است؛ تنظیمات احراز هویت را بررسی کنید.":"Authentication is not configured on the server.","ارتباط با سرویس احراز هویت برقرار نشد. دوباره تلاش کنید.":"Could not connect to the authentication service. Try again.","سرویس احراز هویت موقتاً پاسخ‌گو نیست.":"The authentication service is temporarily unavailable.","پاسخ سرور نامعتبر است. دوباره تلاش کنید.":"Invalid server response. Try again.","نشست معتبر از سرور دریافت نشد.":"No valid session was received.","مرورگر اجازه ذخیره یا پاک‌کردن امن نشست را نداد.":"Browser session storage is unavailable.","رمز عبور شرایط لازم را ندارد.":"Password does not meet the requirements.","درخواست رد شد؛ ایمیل را بررسی کنید و پیش از تلاش مجدد یک دقیقه صبر کنید.":"Request rejected. Check your email and wait a minute before retrying."};
+    const english = {"برای ورود به گفتگوی امن خود وارد حساب کاربری شوید.":"Sign in to your account to access your secure chat.","ایمیل":"Email","رمز عبور":"Password","دریافت کد ورود ایمیل":"Send email sign-in code","کد ۶ رقمی ایمیل":"6-digit email code","تأیید کد و ورود":"Verify code and sign in","ورود با رمز عبور":"Sign in with password","ثبت‌نام":"Sign up","ارسال مجدد ایمیل تأیید":"Resend verification email","فراموشی رمز عبور":"Forgot password?","موتور مستقل هوش مصنوعی":"Independent AI engine","آنلاین":"Online","خروج":"Sign out","سلام! من ALPHA AI 6.0 هستم. چطور می‌توانم کمکتان کنم؟":"Hello! I am ALPHA AI 6.0. How can I help you?","پیامتان را بنویسید...":"Write your message...","پیام شما":"Your message","ارسال پیام":"Send message","در حال ورود...":"Signing in...","در حال ارسال درخواست…":"Sending request…","در حال خروج...":"Signing out...","در حال فکر کردن…":"Thinking…","در حال بررسی نشست...":"Checking session...","ورود":"Sign in","با موفقیت از حساب خارج شدید.":"You have signed out successfully.","نشست شما پایان یافته است؛ دوباره وارد شوید.":"Your session has ended. Please sign in again.","درخواست انجام نشد. لطفاً دوباره تلاش کنید.":"Request failed. Please try again.","رمز عبور باید دست‌کم ۶ نویسه باشد.":"Password must contain at least 6 characters.","اگر حساب جدید باشد، پیوند تأیید به ایمیل ارسال می‌شود. برای حساب موجود، از بازیابی رمز یا ارسال مجدد تأیید استفاده کنید.":"If this is a new account, a verification link will be sent. For an existing account, use password recovery or resend verification.","درخواست پذیرفته شد. اگر حساب واجد شرایط باشد، ایمیل ارسال می‌شود؛ پوشه هرزنامه را نیز بررسی کنید.":"Request accepted. If eligible, you will receive an email; also check spam.","ورود با گوگل ناموفق بود. دوباره تلاش کنید.":"Google sign-in failed. Please try again.","برای ادامه وارد حساب شوید.":"Sign in to continue.","پاسخ سرور قابل خواندن نیست.":"Could not read the server response.","درخواست انجام نشد.":"Request failed.","ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.":"Could not connect to the server. Check your internet connection.","ایمیل یا رمز عبور درست نیست، یا نشست شما پایان یافته است.":"Incorrect email or password, or your session has expired.","ابتدا ایمیل خود را تأیید کنید.":"Please verify your email first.","یک نشانی ایمیل معتبر وارد کنید.":"Enter a valid email address.","رمز عبور را وارد کنید.":"Enter your password.","تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید.":"Too many requests. Please try again later.","ورود در سرور پیکربندی نشده است؛ تنظیمات احراز هویت را بررسی کنید.":"Authentication is not configured on the server.","ارتباط با سرویس احراز هویت برقرار نشد. دوباره تلاش کنید.":"Could not connect to the authentication service. Try again.","سرویس احراز هویت موقتاً پاسخ‌گو نیست.":"The authentication service is temporarily unavailable.","پاسخ سرور نامعتبر است. دوباره تلاش کنید.":"Invalid server response. Try again.","نشست معتبر از سرور دریافت نشد.":"No valid session was received.","مرورگر اجازه ذخیره یا پاک‌کردن امن نشست را نداد.":"Browser session storage is unavailable.","رمز عبور شرایط لازم را ندارد.":"Password does not meet the requirements.","درخواست رد شد؛ ایمیل را بررسی کنید و پیش از تلاش مجدد یک دقیقه صبر کنید.":"Request rejected. Check your email and wait a minute before retrying."};
     let locale;
     try { locale = localStorage.getItem("alpha-ui-language"); } catch {}
     if (!["fa","en"].includes(locale)) locale = navigator.language.toLowerCase().startsWith("fa") ? "fa" : "en";
@@ -226,7 +236,7 @@
     const staticText = {
       ".auth-copy":"برای ورود به گفتگوی امن خود وارد حساب کاربری شوید.",
       "label[for=email]":"ایمیل","label[for=password]":"رمز عبور",
-      "#google-button":"ادامه با Google","#login-button":"ورود با ایمیل",
+      "#send-otp-button":"دریافت کد ورود ایمیل","#verify-otp-button":"تأیید کد و ورود","#login-button":"ورود با رمز عبور",
       "#register-button":"ثبت‌نام","#resend-button":"ارسال مجدد ایمیل تأیید",
       "#recover-button":"فراموشی رمز عبور",".status":"آنلاین","#logout":"خروج",
       ".welcome":"سلام! من ALPHA AI 6.0 هستم. چطور می‌توانم کمکتان کنم؟"
@@ -258,9 +268,12 @@
     const loginForm = document.querySelector("#login-form");
     const emailInput = document.querySelector("#email");
     const passwordInput = document.querySelector("#password");
+    const otpInput = document.querySelector("#otp-code");
+    const sendOtpButton = document.querySelector("#send-otp-button");
+    const verifyOtpButton = document.querySelector("#verify-otp-button");
     const loginButton = document.querySelector("#login-button");
     const authFeedback = document.querySelector("#auth-feedback");
-    const authActions = [loginButton, ...["register","resend","recover"].map(x=>document.querySelector(`#${x}-button`))];
+    const authActions = [sendOtpButton, verifyOtpButton, loginButton, ...["register","resend","recover"].map(x=>document.querySelector(`#${x}-button`))];
     const appScreen = document.querySelector("#app-screen");
     const userEmail = document.querySelector("#user-email");
     const logoutButton = document.querySelector("#logout");
@@ -410,6 +423,46 @@
       return bubble;
     }
 
+    sendOtpButton.addEventListener("click", async () => {
+      if (!emailInput.checkValidity()) { emailInput.reportValidity(); return; }
+      sendOtpButton.disabled = true;
+      showAuth("در حال ارسال کد ورود به ایمیل…", "status");
+      try {
+        await apiRequest("/auth/otp/send", { body: { email: emailInput.value.trim() } });
+        otpInput.hidden = false;
+        verifyOtpButton.hidden = false;
+        otpInput.focus();
+        showAuth("اگر نشانی ایمیل معتبر باشد، کد ۶ رقمی ارسال شده است. صندوق ورودی و هرزنامه را بررسی کنید.", "success");
+      } catch (error) {
+        showAuth(friendlyError(error));
+      } finally {
+        sendOtpButton.disabled = false;
+      }
+    });
+
+    verifyOtpButton.addEventListener("click", async () => {
+      if (!emailInput.checkValidity()) { emailInput.reportValidity(); return; }
+      if (!/^\d{6}$/.test(otpInput.value.trim())) {
+        showAuth("کد باید دقیقاً ۶ رقم باشد."); return;
+      }
+      verifyOtpButton.disabled = true;
+      showAuth("در حال تأیید کد…", "status");
+      try {
+        const result = await apiRequest("/auth/otp/verify", {
+          body: { email: emailInput.value.trim(), token: otpInput.value.trim() }
+        });
+        saveSession(result.session);
+        const profile = await authenticatedRequest("/auth/me");
+        otpInput.value = "";
+        passwordInput.value = "";
+        showChat(profile.user);
+      } catch (error) {
+        showAuth(friendlyError(error));
+      } finally {
+        verifyOtpButton.disabled = false;
+      }
+    });
+
     loginForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (loginButton.disabled) return;
@@ -552,36 +605,7 @@
       }
     }
 
-    const oauthKey = "alpha-google-verifier";
-    function base64url(bytes) {
-      return btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-    }
-    document.querySelector("#google-button").addEventListener("click", async () => {
-      try {
-        const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
-        const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
-        sessionStorage.setItem(oauthKey, verifier);
-        const result = await apiRequest("/auth/google/start", {body: {challenge}});
-        location.assign(result.url);
-      } catch (error) { showAuth(friendlyError(error)); }
-    });
-    async function initializeAuth() {
-      const params = new URLSearchParams(location.search);
-      const code = params.get("code");
-      const error = params.get("error");
-      if (code || error) {
-        history.replaceState(null, "", location.pathname);
-        const verifier = sessionStorage.getItem(oauthKey);
-        sessionStorage.removeItem(oauthKey);
-        if (error || !verifier) { showAuth("ورود با گوگل ناموفق بود. دوباره تلاش کنید."); return; }
-        try {
-          const result = await apiRequest("/auth/google/exchange", {body: {code, verifier}});
-          saveSession(result.session);
-        } catch (error) { showAuth(friendlyError(error)); return; }
-      }
-      await restoreSession();
-    }
-    initializeAuth();
+    restoreSession();
   </script>
 </body>
 </html>

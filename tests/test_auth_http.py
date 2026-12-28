@@ -86,6 +86,23 @@ class AuthHTTPTests(unittest.TestCase):
             urlopen(self.base + "/auth/me")
         self.assertEqual(raised.exception.code, 401)
 
+    def test_email_otp_routes_send_and_verify(self):
+        sent = {"sent": True}
+        verified = {
+            "user": {"id": "otp-user", "email": "test@example.com"},
+            "session": {"access_token": "a", "refresh_token": "r"},
+        }
+        with patch.object(auth_service, "send_email_otp", return_value=sent) as send:
+            with self._post("/auth/otp/send", {"email": "test@example.com"}) as response:
+                self.assertEqual(json.load(response), sent)
+        send.assert_called_once()
+        with patch.object(auth_service, "verify_email_otp", return_value=verified) as verify:
+            with self._post("/auth/otp/verify", {
+                "email": "test@example.com", "token": "123456"
+            }) as response:
+                self.assertEqual(json.load(response), verified)
+        verify.assert_called_once()
+
     def test_login_endpoint_returns_session_from_auth_service(self):
         session = {
             "user": {"id": "test-user", "email": "test@example.com"},
@@ -132,6 +149,10 @@ class AuthHTTPTests(unittest.TestCase):
         self.assertIn('<html lang="fa" dir="rtl">', page)
         self.assertIn('id="login-form"', page)
         self.assertIn('id="logout"', page)
+        self.assertIn('"/auth/otp/send"', page)
+        self.assertIn('"/auth/otp/verify"', page)
+        self.assertNotIn("google-button", page)
+        self.assertNotIn("/auth/google/", page)
         self.assertIn('"/auth/login"', page)
         self.assertIn('"/auth/logout"', page)
         self.assertIn("sessionStorage", page)

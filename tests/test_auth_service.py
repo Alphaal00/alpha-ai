@@ -93,6 +93,44 @@ class AuthServiceTests(unittest.TestCase):
         self.assertNotIn("exists", str(raised.exception).lower())
 
     @patch("auth_service._provider_request")
+    def test_email_otp_send_and_verify_returns_session(self, provider):
+        provider.side_effect = [
+            {},
+            {
+                "user": {
+                    "id": "otp-user",
+                    "email": "user@example.com",
+                    "email_confirmed_at": "2026-12-28T00:00:00Z",
+                },
+                "access_token": "otp-access",
+                "refresh_token": "otp-refresh",
+            },
+        ]
+        sent = auth_service.send_email_otp(
+            self.db, " User@Example.com ", "127.0.0.1"
+        )
+        self.assertTrue(sent["sent"])
+        self.assertEqual(provider.call_args_list[0].args[0], "/otp")
+        self.assertEqual(provider.call_args_list[0].args[1], {
+            "email": "user@example.com", "create_user": True
+        })
+        result = auth_service.verify_email_otp(
+            self.db, "USER@example.com", "123456", "127.0.0.1"
+        )
+        self.assertEqual(result["session"]["access_token"], "otp-access")
+        self.assertEqual(provider.call_args_list[1].args[0], "/verify")
+        self.assertEqual(provider.call_args_list[1].args[1], {
+            "email": "user@example.com", "token": "123456", "type": "email"
+        })
+
+    def test_email_otp_rejects_non_six_digit_codes(self):
+        with self.assertRaises(auth_service.AuthError) as raised:
+            auth_service.verify_email_otp(
+                self.db, "user@example.com", "12ab", "127.0.0.1"
+            )
+        self.assertEqual(raised.exception.code, "invalid_otp")
+
+    @patch("auth_service._provider_request")
     def test_login_returns_tokens_and_rejects_bad_password(self, provider):
         provider.return_value = {
             "user": {
