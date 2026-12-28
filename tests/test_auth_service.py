@@ -24,6 +24,44 @@ class AuthServiceTests(unittest.TestCase):
             with self.subTest(password=password), self.assertRaises(auth_service.AuthError):
                 auth_service.validate_password(password)
 
+    @patch.dict(
+        "os.environ",
+        {"ALPHA_OWNER_EMAIL": "  SmHmDaMyN355@Gmail.com  "},
+    )
+    def test_only_confirmed_matching_email_is_marked_as_owner(self):
+        owner = auth_service._safe_user(
+            {
+                "id": "owner-id",
+                "email": "smhmdamyn355@gmail.com",
+                "email_confirmed_at": "2026-01-01T00:00:00Z",
+            }
+        )
+        unconfirmed = auth_service._safe_user(
+            {
+                "id": "unconfirmed-id",
+                "email": "smhmdamyn355@gmail.com",
+                "email_confirmed_at": None,
+            }
+        )
+        other_user = auth_service._safe_user(
+            {
+                "id": "other-id",
+                "email": "someone@example.com",
+                "email_confirmed_at": "2026-01-01T00:00:00Z",
+            }
+        )
+
+        self.assertTrue(owner["is_owner"])
+        self.assertFalse(unconfirmed["is_owner"])
+        self.assertFalse(other_user["is_owner"])
+
+    @patch.dict("os.environ", {"ALPHA_OWNER_EMAIL": "invalid-email"})
+    def test_invalid_configured_owner_email_fails_auth_response(self):
+        with self.assertRaises(auth_service.AuthError) as raised:
+            auth_service._safe_user({"email": "user@example.com"})
+        self.assertEqual(raised.exception.status, 503)
+        self.assertEqual(raised.exception.code, "auth_not_configured")
+
     @patch.dict("os.environ", {"SUPABASE_AUTH_REDIRECT_URL": "alphaai://auth-callback"})
     @patch("auth_service._provider_request")
     def test_registration_normalizes_email_and_returns_verification_state(self, provider):

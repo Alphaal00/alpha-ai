@@ -349,7 +349,9 @@
     function showChat(user) {
       authScreen.hidden = true;
       appScreen.hidden = false;
-      userEmail.textContent = user && user.email ? user.email : "موتور مستقل هوش مصنوعی";
+      userEmail.textContent = user && user.email
+        ? `${user.is_owner ? "مالک · " : ""}${user.email}`
+        : "موتور مستقل هوش مصنوعی";
       authFeedback.textContent = "";
       authFeedback.hidden = true;
     }

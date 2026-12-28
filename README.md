@@ -40,6 +40,8 @@ Variables, or in the ignored `.env` file locally) before enabling accounts:
 - `SUPABASE_URL` — Supabase project HTTPS URL
 - `SUPABASE_ANON_KEY` or `SUPABASE_PUBLISHABLE_KEY` — public project key used
   by the backend to call Supabase Auth; never use a service-role key
+- `ALPHA_OWNER_EMAIL` — verified Supabase account email that receives the
+  owner designation; Railway sets this to `smhmdamyn355@gmail.com`
 - `SUPABASE_AUTH_REDIRECT_URL=alphaai://auth-callback` — optional Android
   verification and password-recovery deep link
 - `GROQ_API_KEY` — stays on the Python server and is never sent to Android
