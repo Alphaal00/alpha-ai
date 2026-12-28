@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 import engine
 import auth_service
+import email_hook
 
 UI_PATH = Path(__file__).with_name("ui_6.html")
 LANDING_PATH = Path(__file__).with_name("download.html")
@@ -246,6 +247,27 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        if path in ("/", "/hooks/send-email"):
+            content_type = self.headers.get("Content-Type", "")
+            if content_type.split(";", 1)[0].strip().lower() != "application/json":
+                self._send_json(415, {"error": "Content-Type must be application/json."})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", ""))
+            except ValueError:
+                self._send_json(400, {"error": "A valid Content-Length is required."})
+                return
+            if length < 0 or length > email_hook.MAX_HOOK_BYTES:
+                self._send_json(413, {"error": "Webhook body is too large."})
+                return
+            raw_body = self.rfile.read(length)
+            try:
+                result = email_hook.process_request(raw_body, self.headers)
+            except email_hook.EmailHookError as error:
+                self._send_json(error.status, {"error": str(error)})
+                return
+            self._send_json(200, result)
+            return
         if path.startswith("/auth/"):
             payload = self._read_json_body()
             if payload is None:
