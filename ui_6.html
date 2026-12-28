@@ -189,16 +189,16 @@
       <label for="email">ایمیل</label>
       <input id="email" name="email" type="email" autocomplete="username"
         inputmode="email" dir="ltr" required>
+      <button id="send-otp-button" type="button">دریافت کد ورود ایمیل</button>
+      <label for="otp-code">کد ۶ رقمی ایمیل</label>
+      <input id="otp-code" name="otp-code" type="text" inputmode="numeric"
+        autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" dir="ltr" hidden>
+      <button id="verify-otp-button" type="button" hidden>تأیید کد و ورود</button>
       <details class="auth-fallback">
         <summary>ورود با رمز عبور (روش جایگزین)</summary>
         <label for="password">رمز عبور</label>
         <input id="password" name="password" type="password"
           autocomplete="current-password" required>
-        <button id="send-otp-button" type="button">دریافت کد ورود ایمیل</button>
-        <label for="otp-code">کد ۶ رقمی ایمیل</label>
-        <input id="otp-code" name="otp-code" type="text" inputmode="numeric"
-          autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" dir="ltr" hidden>
-        <button id="verify-otp-button" type="button" hidden>تأیید کد و ورود</button>
         <button id="login-button" type="submit">ورود با رمز عبور</button>
         <button id="register-button" type="button">ثبت‌نام</button>
         <button id="resend-button" type="button">ارسال مجدد ایمیل تأیید</button>
