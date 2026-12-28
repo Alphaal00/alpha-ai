@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#090d18">
   <title>⚡ ALPHA AI 6.0</title>
   <style>
+    .language-select { background:#101625;color:#edf2ff;border:1px solid #34425e;border-radius:8px;padding:8px;max-width:100%; }
     :root {
       color-scheme: dark;
       font-family: Tahoma, "Segoe UI", sans-serif;
@@ -178,7 +179,7 @@
   <main id="auth-screen" class="auth-shell">
     <div class="auth-brand">
       <div class="brand-mark" aria-hidden="true">⚡</div>
-      <h1>ALPHA AI 6.0</h1>
+      <h1>ALPHA AI 6.0</h1><label>Language / زبان <select class="language-select" aria-label="Language"><option value="fa">فارسی</option><option value="en">English</option></select></label>
       <p class="auth-copy">برای ورود به گفتگوی امن خود وارد حساب کاربری شوید.</p>
     </div>
     <form id="login-form">
@@ -216,6 +217,42 @@
     </form>
   </main>
   <script>
+
+    const english = {"برای ورود به گفتگوی امن خود وارد حساب کاربری شوید.":"Sign in to your account to access your secure chat.","ایمیل":"Email","رمز عبور":"Password","ادامه با Google":"Continue with Google","ورود با ایمیل":"Sign in with email","ثبت‌نام":"Sign up","ارسال مجدد ایمیل تأیید":"Resend verification email","فراموشی رمز عبور":"Forgot password?","موتور مستقل هوش مصنوعی":"Independent AI engine","آنلاین":"Online","خروج":"Sign out","سلام! من ALPHA AI 6.0 هستم. چطور می‌توانم کمکتان کنم؟":"Hello! I am ALPHA AI 6.0. How can I help you?","پیامتان را بنویسید...":"Write your message...","پیام شما":"Your message","ارسال پیام":"Send message","در حال ورود...":"Signing in...","در حال ارسال درخواست…":"Sending request…","در حال خروج...":"Signing out...","در حال فکر کردن…":"Thinking…","در حال بررسی نشست...":"Checking session...","ورود":"Sign in","با موفقیت از حساب خارج شدید.":"You have signed out successfully.","نشست شما پایان یافته است؛ دوباره وارد شوید.":"Your session has ended. Please sign in again.","درخواست انجام نشد. لطفاً دوباره تلاش کنید.":"Request failed. Please try again.","رمز عبور باید دست‌کم ۶ نویسه باشد.":"Password must contain at least 6 characters.","اگر حساب جدید باشد، پیوند تأیید به ایمیل ارسال می‌شود. برای حساب موجود، از بازیابی رمز یا ارسال مجدد تأیید استفاده کنید.":"If this is a new account, a verification link will be sent. For an existing account, use password recovery or resend verification.","درخواست پذیرفته شد. اگر حساب واجد شرایط باشد، ایمیل ارسال می‌شود؛ پوشه هرزنامه را نیز بررسی کنید.":"Request accepted. If eligible, you will receive an email; also check spam.","ورود با گوگل ناموفق بود. دوباره تلاش کنید.":"Google sign-in failed. Please try again.","برای ادامه وارد حساب شوید.":"Sign in to continue.","پاسخ سرور قابل خواندن نیست.":"Could not read the server response.","درخواست انجام نشد.":"Request failed.","ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.":"Could not connect to the server. Check your internet connection.","ایمیل یا رمز عبور درست نیست، یا نشست شما پایان یافته است.":"Incorrect email or password, or your session has expired.","ابتدا ایمیل خود را تأیید کنید.":"Please verify your email first.","یک نشانی ایمیل معتبر وارد کنید.":"Enter a valid email address.","رمز عبور را وارد کنید.":"Enter your password.","تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید.":"Too many requests. Please try again later.","ورود در سرور پیکربندی نشده است؛ تنظیمات احراز هویت را بررسی کنید.":"Authentication is not configured on the server.","ارتباط با سرویس احراز هویت برقرار نشد. دوباره تلاش کنید.":"Could not connect to the authentication service. Try again.","سرویس احراز هویت موقتاً پاسخ‌گو نیست.":"The authentication service is temporarily unavailable.","پاسخ سرور نامعتبر است. دوباره تلاش کنید.":"Invalid server response. Try again.","نشست معتبر از سرور دریافت نشد.":"No valid session was received.","مرورگر اجازه ذخیره یا پاک‌کردن امن نشست را نداد.":"Browser session storage is unavailable.","رمز عبور شرایط لازم را ندارد.":"Password does not meet the requirements.","درخواست رد شد؛ ایمیل را بررسی کنید و پیش از تلاش مجدد یک دقیقه صبر کنید.":"Request rejected. Check your email and wait a minute before retrying."};
+    let locale;
+    try { locale = localStorage.getItem("alpha-ui-language"); } catch {}
+    if (!["fa","en"].includes(locale)) locale = navigator.language.toLowerCase().startsWith("fa") ? "fa" : "en";
+    const t = value => locale === "en" ? (english[value] || value) : value;
+    const staticText = {
+      ".auth-copy":"برای ورود به گفتگوی امن خود وارد حساب کاربری شوید.",
+      "label[for=email]":"ایمیل","label[for=password]":"رمز عبور",
+      "#google-button":"ادامه با Google","#login-button":"ورود با ایمیل",
+      "#register-button":"ثبت‌نام","#resend-button":"ارسال مجدد ایمیل تأیید",
+      "#recover-button":"فراموشی رمز عبور",".status":"آنلاین","#logout":"خروج",
+      ".welcome":"سلام! من ALPHA AI 6.0 هستم. چطور می‌توانم کمکتان کنم؟"
+    };
+    function applyLanguage() {
+      document.documentElement.lang = locale;
+      document.documentElement.dir = locale === "fa" ? "rtl" : "ltr";
+      for (const [selector, value] of Object.entries(staticText)) {
+        const node = document.querySelector(selector);
+        if (node) node.textContent = t(value);
+      }
+      document.querySelector("#message").placeholder = t("پیامتان را بنویسید...");
+      document.querySelector("#message").setAttribute("aria-label",t("پیام شما"));
+      document.querySelector("#send").setAttribute("aria-label",t("ارسال پیام"));
+      document.querySelectorAll(".language-select").forEach(select => select.value = locale);
+      document.querySelectorAll("[data-translatable]").forEach(node => {
+        if (!node.dataset.original) node.dataset.original = node.textContent;
+        node.textContent = t(node.dataset.original);
+      });
+      try { localStorage.setItem("alpha-ui-language",locale); } catch {}
+    }
+    document.querySelectorAll(".language-select").forEach(select => {
+      select.addEventListener("change", () => { locale = select.value; applyLanguage(); });
+    });
+    applyLanguage();
+
     const SESSION_KEY = "alpha-ai-session";
     const authScreen = document.querySelector("#auth-screen");
     const loginForm = document.querySelector("#login-form");
@@ -347,7 +384,9 @@
     function showAuth(message = "", kind = "error") {
       authScreen.hidden = false;
       appScreen.hidden = true;
-      authFeedback.textContent = message;
+      authFeedback.textContent = t(message);
+      if (message) authFeedback.dataset.original = message; else delete authFeedback.dataset.original;
+      if (message) authFeedback.dataset.translatable = "";
       authFeedback.className = message ? kind : "";
       authFeedback.hidden = !message;
     }
@@ -357,7 +396,7 @@
       appScreen.hidden = false;
       userEmail.textContent = user && user.email
         ? `${user.is_owner ? "مالک · " : ""}${user.email}`
-        : "موتور مستقل هوش مصنوعی";
+        : t("موتور مستقل هوش مصنوعی");
       authFeedback.textContent = "";
       authFeedback.hidden = true;
     }
@@ -365,7 +404,7 @@
     function addMessage(text, kind) {
       const bubble = document.createElement("div");
       bubble.className = `bubble ${kind}`;
-      bubble.textContent = text;
+      bubble.textContent = t(text);
       messages.append(bubble);
       messages.scrollTop = messages.scrollHeight;
       return bubble;
@@ -375,7 +414,7 @@
       event.preventDefault();
       if (loginButton.disabled) return;
       loginButton.disabled = true;
-      loginButton.textContent = "در حال ورود...";
+      loginButton.textContent = t("در حال ورود...");
       showAuth("در حال ورود...", "status");
       try {
         const result = await apiRequest("/auth/login", {
@@ -395,7 +434,7 @@
         showAuth(friendlyError(error));
       } finally {
         loginButton.disabled = false;
-        loginButton.textContent = "ورود";
+        loginButton.textContent = t("ورود");
       }
     });
 
@@ -427,7 +466,7 @@
     logoutButton.addEventListener("click", async () => {
       if (logoutButton.disabled) return;
       logoutButton.disabled = true;
-      logoutButton.textContent = "در حال خروج...";
+      logoutButton.textContent = t("در حال خروج...");
       let logoutError = null;
       let storageError = false;
       try {
@@ -441,7 +480,7 @@
         storageError = true;
       }
       logoutButton.disabled = false;
-      logoutButton.textContent = "خروج";
+      logoutButton.textContent = t("خروج");
       showAuth(
         storageError
           ? "توکن نشست از حافظه مرورگر پاک نشد؛ برای خروج کامل برگه را ببندید و تنظیمات ذخیره‌سازی را بررسی کنید."
@@ -467,7 +506,7 @@
         waiting.textContent = data.reply;
       } catch (error) {
         waiting.classList.add("error");
-        waiting.textContent = friendlyError(error);
+        waiting.textContent = t(friendlyError(error));
         if (!validSession(session) || error.code === "email_not_verified") {
           try { clearSession(); } catch {}
           showAuth("نشست شما پایان یافته است؛ دوباره وارد شوید.");
