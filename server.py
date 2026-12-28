@@ -83,6 +83,12 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
 
     def _handle_auth_post(self, path, payload):
         with closing(engine.connect_db()) as db:
+            if path == "/auth/google/start":
+                self._send_json(200, auth_service.google_authorize_url(payload.get("challenge")))
+                return
+            if path == "/auth/google/exchange":
+                self._send_json(200, auth_service.google_exchange(payload.get("code"), payload.get("verifier")))
+                return
             if path == "/auth/register":
                 result = auth_service.register(
                     db, payload.get("email"), payload.get("password"), self._client_ip()
