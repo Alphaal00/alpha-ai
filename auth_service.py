@@ -390,3 +390,21 @@ def update_password(access_token, password):
         method="PUT",
     )
     return {"password_updated": True}
+
+
+def google_authorize_url(challenge):
+    if not isinstance(challenge, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", challenge):
+        raise AuthError(400, "Invalid PKCE challenge.", "invalid_oauth")
+    auth_url, _ = _config()
+    redirect = os.environ.get("ALPHA_WEB_AUTH_REDIRECT_URL", "").strip()
+    parsed = urllib.parse.urlsplit(redirect)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.query or parsed.fragment:
+        raise AuthError(503, "Configure the HTTPS web OAuth callback.", "auth_not_configured")
+    params = urllib.parse.urlencode({"provider": "google", "redirect_to": redirect, "code_challenge": challenge, "code_challenge_method": "s256"})
+    return {"url": auth_url + "/authorize?" + params}
+
+
+def google_exchange(code, verifier):
+    if not isinstance(code, str) or not code or len(code) > 4096 or not isinstance(verifier, str) or not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", verifier):
+        raise AuthError(400, "Invalid OAuth callback.", "invalid_oauth")
+    return _session_response(_provider_request("/token?grant_type=pkce", {"auth_code": code, "code_verifier": verifier}))
