@@ -45,7 +45,7 @@ Variables, or in the ignored `.env` file locally) before enabling accounts:
 - `SUPABASE_AUTH_REDIRECT_URL=alphaai://auth-callback` — optional Android
   verification and password-recovery deep link
 - `GROQ_API_KEY` — stays on the Python server and is never sent to Android
-- `ALPHA_WEB_AUTH_REDIRECT_URL=https://alpha-ai-api-production.up.railway.app/` — exact HTTPS web callback; add this exact URL to Supabase Auth Redirect URLs and enable Google provider with credentials configured in Supabase.
+- Email OTP is the primary web sign-in method. The app calls Supabase Auth `/otp` and `/verify`; configure the Supabase Magic Link email template to display `{{ .Token }}` so users receive a six-digit code. No Google OAuth or SMS provider is required.
 
 Railway provides `PORT`; do not hard-code a different port. The web client is
 served by the same Railway service as the API and uses same-origin requests.
@@ -68,17 +68,25 @@ operations; `/auth/me`, `/auth/profile`, `/auth/password`, `/auth/logout`, and
 `/chat` require a valid, email-confirmed Supabase session. Tokens are encrypted
 using Android Keystore-backed AES-GCM before storage on the device.
 
-The web UI at `/` signs in through `POST /auth/login`, restores and refreshes
-the current session through `/auth/me` and `/auth/refresh`, and calls
-`/auth/logout` before clearing local session tokens. Chat requests send the
+The web UI at `/` uses email OTP as its primary sign-in path through
+`POST /auth/otp/send` and `POST /auth/otp/verify`. The legacy email/password
+flow remains available as a secondary fallback. The UI restores and refreshes
+sessions through `/auth/me` and `/auth/refresh`, and calls `/auth/logout`
+before clearing local session tokens. Chat requests send the
 access token to the existing protected `/chat` route; logged-out users see
 only the sign-in form. The web client displays login progress and Persian
 errors without exposing provider keys. Do not expose an unauthenticated chat
 proxy or Supabase service-role secret publicly. Serve the API only over HTTPS.
 
-## Google web sign-in
+## Email OTP sign-in
 
-The web client uses Google OAuth with PKCE. Configure Google as an enabled Supabase Auth provider and register the exact web callback URL in Supabase. Run `python -m unittest test_google_oauth` before deployment. Android Google sign-in is separate and is not included in this change.
+Email OTP is the primary web sign-in method. Supabase Auth sends a one-time
+code using `/auth/otp`; users enter the six-digit value and the backend
+verifies it with `/auth/verify` using type `email`. Configure the Supabase
+Magic Link email template to include `{{ .Token }}` (the numeric OTP), and
+keep email confirmation enabled. The Send Email Hook already includes the
+provided token in the ALPHA email. Passkey remains a future enhancement.
+Google OAuth is not used by the web sign-in flow.
 
 ## Android app
 
