@@ -435,6 +435,7 @@ public final class MainActivity extends Activity {
         }
         if (currentUser != null) {
             addText("ایمیل: " + currentUser.optString("email"));
+            addText("نقش: " + (currentUser.optBoolean("is_owner") ? "مالک" : "کاربر"));
             addText("وضعیت ایمیل: " + (currentUser.optBoolean("email_confirmed")
                     ? "تأییدشده" : "در انتظار تأیید"));
             String displayName = currentUser.optString("display_name");

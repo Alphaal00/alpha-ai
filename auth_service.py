@@ -100,6 +100,18 @@ def normalize_email(email):
     return email
 
 
+def _configured_owner_email():
+    configured_email = os.environ.get("ALPHA_OWNER_EMAIL", "").strip()
+    if not configured_email:
+        return ""
+    try:
+        return normalize_email(configured_email)
+    except AuthError as error:
+        raise AuthError(
+            503, "ALPHA_OWNER_EMAIL must be a valid email address.", "auth_not_configured"
+        ) from error
+
+
 def validate_password(password):
     if not isinstance(password, str) or len(password) < 12 or len(password) > 128:
         raise AuthError(
@@ -252,13 +264,20 @@ def _safe_user(user):
     metadata = user.get("user_metadata")
     if not isinstance(metadata, dict):
         metadata = {}
+    email = user.get("email")
+    email_confirmed = bool(user.get("email_confirmed_at") or user.get("confirmed_at"))
+    owner_email = _configured_owner_email()
     return {
         "id": user.get("id"),
-        "email": user.get("email"),
-        "email_confirmed": bool(
-            user.get("email_confirmed_at") or user.get("confirmed_at")
-        ),
+        "email": email,
+        "email_confirmed": email_confirmed,
         "display_name": metadata.get("display_name", ""),
+        "is_owner": (
+            email_confirmed
+            and isinstance(email, str)
+            and bool(owner_email)
+            and email.strip().lower() == owner_email
+        ),
     }
 
 
