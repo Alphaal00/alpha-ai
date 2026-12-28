@@ -29,9 +29,6 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
     server_version = "ALPHA-AI/6.0"
 
     def end_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 

@@ -86,6 +86,56 @@ class AuthHTTPTests(unittest.TestCase):
             urlopen(self.base + "/auth/me")
         self.assertEqual(raised.exception.code, 401)
 
+    def test_login_endpoint_returns_session_from_auth_service(self):
+        session = {
+            "user": {"id": "test-user", "email": "test@example.com"},
+            "session": {"access_token": "access", "refresh_token": "refresh"},
+        }
+        with patch.object(auth_service, "login", return_value=session):
+            with self._post(
+                "/auth/login",
+                {"email": "test@example.com", "password": "test-password"},
+            ) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), session)
+
+    def test_failed_login_returns_auth_error_code(self):
+        with patch.object(
+            auth_service,
+            "login",
+            side_effect=auth_service.AuthError(401, "invalid", "unauthorized"),
+        ):
+            with self.assertRaises(HTTPError) as raised:
+                self._post(
+                    "/auth/login",
+                    {"email": "test@example.com", "password": "wrong"},
+                )
+        self.assertEqual(raised.exception.code, 401)
+        self.assertEqual(json.load(raised.exception)["code"], "unauthorized")
+
+    def test_logout_passes_bearer_token_to_auth_service(self):
+        with patch.object(
+            auth_service, "logout", return_value={"logged_out": True}
+        ) as logout:
+            with self._post("/auth/logout", {}, "test-access-token") as response:
+                self.assertEqual(json.load(response), {"logged_out": True})
+        logout.assert_called_once_with("test-access-token")
+
+    def test_api_does_not_allow_arbitrary_cross_origin_access(self):
+        request = Request(self.base + "/health", headers={"Origin": "https://attacker.example"})
+        with urlopen(request) as response:
+            self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+
+    def test_root_serves_persian_login_and_logout_ui(self):
+        with urlopen(self.base + "/") as response:
+            page = response.read().decode("utf-8")
+        self.assertIn('<html lang="fa" dir="rtl">', page)
+        self.assertIn('id="login-form"', page)
+        self.assertIn('id="logout"', page)
+        self.assertIn('"/auth/login"', page)
+        self.assertIn('"/auth/logout"', page)
+        self.assertIn("sessionStorage", page)
+
     def test_download_page_is_available(self):
         with urlopen(self.base + "/download") as response:
             content = response.read().decode("utf-8")
