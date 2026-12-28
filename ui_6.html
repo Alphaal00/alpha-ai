@@ -161,6 +161,9 @@
       transition: background .15s, transform .15s;
     }
     button:hover:not(:disabled) { background: #4c8bed; transform: translateY(-1px); }
+    .auth-fallback { width: 100%; margin-top: 12px; text-align: right; }
+    .auth-fallback summary { cursor: pointer; color: #aab8cf; padding: 10px 4px; }
+    .auth-fallback[open] { display: grid; gap: 10px; }
     button:disabled { cursor: wait; opacity: .6; }
     @keyframes appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
     @media (max-width: 540px) {
@@ -186,18 +189,21 @@
       <label for="email">ایمیل</label>
       <input id="email" name="email" type="email" autocomplete="username"
         inputmode="email" dir="ltr" required>
-      <label for="password">رمز عبور</label>
-      <input id="password" name="password" type="password"
-        autocomplete="current-password" required>
-      <button id="send-otp-button" type="button">دریافت کد ورود ایمیل</button>
-      <label for="otp-code">کد ۶ رقمی ایمیل</label>
-      <input id="otp-code" name="otp-code" type="text" inputmode="numeric"
-        autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" dir="ltr" hidden>
-      <button id="verify-otp-button" type="button" hidden>تأیید کد و ورود</button>
-      <button id="login-button" type="submit">ورود با رمز عبور</button>
-      <button id="register-button" type="button">ثبت‌نام</button>
-      <button id="resend-button" type="button">ارسال مجدد ایمیل تأیید</button>
-      <button id="recover-button" type="button">فراموشی رمز عبور</button>
+      <details class="auth-fallback">
+        <summary>ورود با رمز عبور (روش جایگزین)</summary>
+        <label for="password">رمز عبور</label>
+        <input id="password" name="password" type="password"
+          autocomplete="current-password" required>
+        <button id="send-otp-button" type="button">دریافت کد ورود ایمیل</button>
+        <label for="otp-code">کد ۶ رقمی ایمیل</label>
+        <input id="otp-code" name="otp-code" type="text" inputmode="numeric"
+          autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" dir="ltr" hidden>
+        <button id="verify-otp-button" type="button" hidden>تأیید کد و ورود</button>
+        <button id="login-button" type="submit">ورود با رمز عبور</button>
+        <button id="register-button" type="button">ثبت‌نام</button>
+        <button id="resend-button" type="button">ارسال مجدد ایمیل تأیید</button>
+        <button id="recover-button" type="button">فراموشی رمز عبور</button>
+      </details>
     </form>
     <p id="auth-feedback" role="status" aria-live="polite" hidden></p>
   </main>
@@ -436,7 +442,7 @@
 
     verifyOtpButton.addEventListener("click", async () => {
       if (!emailInput.checkValidity()) { emailInput.reportValidity(); return; }
-      if (!/^\\d{6}$/.test(otpInput.value.trim())) {
+      if (!/^\d{6}$/.test(otpInput.value.trim())) {
         showAuth("کد باید دقیقاً ۶ رقم باشد."); return;
       }
       verifyOtpButton.disabled = true;
