@@ -26,15 +26,16 @@ The SQLite database (`alpha_memory.db`) is created beside the application.
 
 ## Authentication setup
 
-The Android client and chat API use Supabase Auth for account creation, email
-verification, login, access/refresh sessions, password recovery, and logout.
+The Android client, web client, and chat API use Supabase Auth for account
+creation, email verification, login, access/refresh sessions, password
+recovery, and logout.
 The backend never stores passwords; Supabase owns password hashing and email
 verification. Chat messages and notes are scoped to the verified Supabase user
 ID in the existing SQLite database. Existing rows migrate with an empty owner
 ID and are not exposed to new accounts.
 
-Configure these server-side environment values (for example in the ignored
-`.env` file) before enabling accounts:
+Configure these server-side environment values (in Railway's service
+Variables, or in the ignored `.env` file locally) before enabling accounts:
 
 - `SUPABASE_URL` — Supabase project HTTPS URL
 - `SUPABASE_ANON_KEY` or `SUPABASE_PUBLISHABLE_KEY` — public project key used
@@ -42,6 +43,12 @@ Configure these server-side environment values (for example in the ignored
 - `SUPABASE_AUTH_REDIRECT_URL=alphaai://auth-callback` — optional Android
   verification and password-recovery deep link
 - `GROQ_API_KEY` — stays on the Python server and is never sent to Android
+
+Railway provides `PORT`; do not hard-code a different port. The web client is
+served by the same Railway service as the API and uses same-origin requests.
+Do not add wildcard CORS access or put Supabase keys in `ui_6.html`; the
+browser stores its tab-scoped session in `sessionStorage`. The
+Android client is native and does not depend on browser CORS.
 
 In Supabase Auth, enable email/password sign-in and email confirmation. Add
 `alphaai://auth-callback` to the project's allowed redirect URLs. Confirmation
@@ -58,8 +65,12 @@ operations; `/auth/me`, `/auth/profile`, `/auth/password`, `/auth/logout`, and
 `/chat` require a valid, email-confirmed Supabase session. Tokens are encrypted
 using Android Keystore-backed AES-GCM before storage on the device.
 
-The web HTML chat is a public shell, but its chat API is protected; the native
-Android app provides the sign-in flow. Do not expose an unauthenticated chat
+The web UI at `/` signs in through `POST /auth/login`, restores and refreshes
+the current session through `/auth/me` and `/auth/refresh`, and calls
+`/auth/logout` before clearing local session tokens. Chat requests send the
+access token to the existing protected `/chat` route; logged-out users see
+only the sign-in form. The web client displays login progress and Persian
+errors without exposing provider keys. Do not expose an unauthenticated chat
 proxy or Supabase service-role secret publicly. Serve the API only over HTTPS.
 
 ## Android app

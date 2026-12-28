@@ -22,6 +22,7 @@
       padding: 24px;
       background: radial-gradient(ellipse at 50% -20%, #1d315b 0, transparent 55%), #090d18;
     }
+    [hidden] { display: none !important; }
     .app {
       width: min(100%, 850px);
       height: min(800px, calc(100vh - 48px));
@@ -34,6 +35,30 @@
       background: #101625;
       box-shadow: 0 24px 80px #0008;
     }
+    .auth-shell {
+      width: min(100%, 440px);
+      padding: 28px;
+      border: 1px solid #26324b;
+      border-radius: 22px;
+      background: #101625;
+      box-shadow: 0 24px 80px #0008;
+    }
+    .auth-brand { margin-bottom: 24px; text-align: center; }
+    .auth-brand .brand-mark { margin: 0 auto 12px; }
+    .auth-brand h1 { font-size: 22px; }
+    .auth-copy { margin: 10px 0 0; color: #aebbd0; line-height: 1.8; }
+    #login-form { display: grid; gap: 10px; }
+    #login-form label { margin-top: 6px; color: #c7d1e2; font-size: 13px; }
+    #login-form input { width: 100%; }
+    #login-button { min-height: 48px; margin-top: 8px; }
+    #auth-feedback {
+      margin: 16px 0 0;
+      color: #aebbd0;
+      line-height: 1.8;
+      overflow-wrap: anywhere;
+    }
+    #auth-feedback.error { color: #ffc0c7; }
+    #auth-feedback.success { color: #8de0b6; }
     header {
       display: flex;
       align-items: center;
@@ -67,6 +92,12 @@
       background: #54d69b;
       content: "";
       box-shadow: 0 0 12px #54d69b88;
+    }
+    #logout {
+      min-height: 40px;
+      padding: 0 13px;
+      background: #26324b;
+      font-size: 13px;
     }
     #messages {
       flex: 1;
@@ -134,22 +165,42 @@
     @media (max-width: 540px) {
       body { padding: 0; }
       .app { width: 100%; height: 100vh; min-height: 0; border: 0; border-radius: 0; }
+      .auth-shell { width: 100%; min-height: 100vh; display: grid; align-content: center; border: 0; border-radius: 0; }
       header { padding: 16px; }
       #messages { padding: 18px 14px; }
       form { padding: 12px; }
       .bubble { max-width: 90%; }
+      #logout { min-width: 50px; padding: 0 10px; }
     }
   </style>
 </head>
 <body>
-  <main class="app">
+  <main id="auth-screen" class="auth-shell">
+    <div class="auth-brand">
+      <div class="brand-mark" aria-hidden="true">⚡</div>
+      <h1>ALPHA AI 6.0</h1>
+      <p class="auth-copy">برای ورود به گفتگوی امن خود وارد حساب کاربری شوید.</p>
+    </div>
+    <form id="login-form">
+      <label for="email">ایمیل</label>
+      <input id="email" name="email" type="email" autocomplete="username"
+        inputmode="email" dir="ltr" required>
+      <label for="password">رمز عبور</label>
+      <input id="password" name="password" type="password"
+        autocomplete="current-password" required>
+      <button id="login-button" type="submit">ورود</button>
+    </form>
+    <p id="auth-feedback" role="status" aria-live="polite" hidden></p>
+  </main>
+  <main id="app-screen" class="app" hidden>
     <header>
       <div class="brand-mark" aria-hidden="true">⚡</div>
       <div>
         <h1>ALPHA AI 6.0</h1>
-        <div class="subtitle">موتور مستقل هوش مصنوعی</div>
+        <div id="user-email" class="subtitle">موتور مستقل هوش مصنوعی</div>
       </div>
       <div class="status">آنلاین</div>
+      <button id="logout" type="button">خروج</button>
     </header>
     <section id="messages" aria-live="polite" aria-label="گفتگو">
       <div class="bubble bot welcome">سلام! من ALPHA AI 6.0 هستم. چطور می‌توانم کمکتان کنم؟</div>
@@ -161,10 +212,147 @@
     </form>
   </main>
   <script>
-    const form = document.querySelector("#chat-form");
-    const input = document.querySelector("#message");
-    const send = document.querySelector("#send");
+    const SESSION_KEY = "alpha-ai-session";
+    const authScreen = document.querySelector("#auth-screen");
+    const loginForm = document.querySelector("#login-form");
+    const emailInput = document.querySelector("#email");
+    const passwordInput = document.querySelector("#password");
+    const loginButton = document.querySelector("#login-button");
+    const authFeedback = document.querySelector("#auth-feedback");
+    const appScreen = document.querySelector("#app-screen");
+    const userEmail = document.querySelector("#user-email");
+    const logoutButton = document.querySelector("#logout");
+    const chatForm = document.querySelector("#chat-form");
+    const messageInput = document.querySelector("#message");
+    const sendButton = document.querySelector("#send");
     const messages = document.querySelector("#messages");
+    let session = null;
+
+    class ApiError extends Error {
+      constructor(status, code, message) {
+        super(message);
+        this.status = status;
+        this.code = code;
+      }
+    }
+
+    function validSession(value) {
+      return value && typeof value.access_token === "string" && value.access_token
+        && typeof value.refresh_token === "string" && value.refresh_token;
+    }
+
+    function saveSession(value) {
+      if (!validSession(value)) {
+        throw new ApiError(502, "invalid_session", "نشست معتبر از سرور دریافت نشد.");
+      }
+      try {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(value));
+      } catch {
+        throw new ApiError(0, "storage_error", "ذخیره نشست در مرورگر ممکن نشد.");
+      }
+      session = value;
+    }
+
+    function clearSession() {
+      session = null;
+      sessionStorage.removeItem(SESSION_KEY);
+    }
+
+    async function apiRequest(path, options = {}) {
+      const headers = { Accept: "application/json" };
+      if (options.body !== undefined) headers["Content-Type"] = "application/json";
+      if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`;
+      let response;
+      try {
+        response = await fetch(path, {
+          method: options.method || (options.body === undefined ? "GET" : "POST"),
+          headers,
+          body: options.body === undefined ? undefined : JSON.stringify(options.body)
+        });
+      } catch (error) {
+        error.code = "network_error";
+        throw error;
+      }
+      let data = {};
+      try {
+        data = await response.json();
+      } catch {
+        throw new ApiError(response.status, "invalid_response", "پاسخ سرور قابل خواندن نیست.");
+      }
+      if (!response.ok) {
+        throw new ApiError(
+          response.status,
+          data.code || "request_failed",
+          data.error || "درخواست انجام نشد."
+        );
+      }
+      return data;
+    }
+
+    async function authenticatedRequest(path, options = {}) {
+      if (!validSession(session)) {
+        throw new ApiError(401, "unauthorized", "برای ادامه وارد حساب شوید.");
+      }
+      try {
+        return await apiRequest(path, { ...options, accessToken: session.access_token });
+      } catch (error) {
+        if (error.status !== 401) throw error;
+      }
+
+      try {
+        const refreshed = await apiRequest("/auth/refresh", {
+          body: { refresh_token: session.refresh_token }
+        });
+        if (!validSession(refreshed.session)) {
+          const emailNotVerified = refreshed.user && !refreshed.user.email_confirmed;
+          throw new ApiError(
+            emailNotVerified ? 403 : 401,
+            emailNotVerified ? "email_not_verified" : "unauthorized",
+            "نشست نیازمند ورود دوباره است."
+          );
+        }
+        saveSession(refreshed.session);
+        return await apiRequest(path, { ...options, accessToken: session.access_token });
+      } catch (error) {
+        if ([400, 401, 403].includes(error.status)) clearSession();
+        throw error;
+      }
+    }
+
+    function friendlyError(error) {
+      const messagesByCode = {
+        unauthorized: "ایمیل یا رمز عبور درست نیست، یا نشست شما پایان یافته است.",
+        invalid_email: "یک نشانی ایمیل معتبر وارد کنید.",
+        invalid_password: "رمز عبور را وارد کنید.",
+        weak_password: "رمز عبور شرایط لازم را ندارد.",
+        email_not_verified: "ابتدا ایمیل خود را تأیید کنید.",
+        rate_limited: "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید.",
+        auth_not_configured: "ورود در سرور پیکربندی نشده است؛ تنظیمات احراز هویت را بررسی کنید.",
+        auth_provider_unavailable: "ارتباط با سرویس احراز هویت برقرار نشد. دوباره تلاش کنید.",
+        auth_provider_error: "سرویس احراز هویت موقتاً پاسخ‌گو نیست.",
+        network_error: "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.",
+        storage_error: "مرورگر اجازه ذخیره یا پاک‌کردن امن نشست را نداد.",
+        invalid_response: "پاسخ سرور نامعتبر است. دوباره تلاش کنید.",
+        invalid_session: "نشست معتبر از سرور دریافت نشد."
+      };
+      return messagesByCode[error.code] || "درخواست انجام نشد. لطفاً دوباره تلاش کنید.";
+    }
+
+    function showAuth(message = "", kind = "error") {
+      authScreen.hidden = false;
+      appScreen.hidden = true;
+      authFeedback.textContent = message;
+      authFeedback.className = message ? kind : "";
+      authFeedback.hidden = !message;
+    }
+
+    function showChat(user) {
+      authScreen.hidden = true;
+      appScreen.hidden = false;
+      userEmail.textContent = user && user.email ? user.email : "موتور مستقل هوش مصنوعی";
+      authFeedback.textContent = "";
+      authFeedback.hidden = true;
+    }
 
     function addMessage(text, kind) {
       const bubble = document.createElement("div");
@@ -175,32 +363,124 @@
       return bubble;
     }
 
-    form.addEventListener("submit", async (event) => {
+    loginForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const message = input.value.trim();
-      if (!message || send.disabled) return;
+      if (loginButton.disabled) return;
+      loginButton.disabled = true;
+      loginButton.textContent = "در حال ورود...";
+      showAuth("در حال ورود...", "status");
+      try {
+        const result = await apiRequest("/auth/login", {
+          body: { email: emailInput.value.trim(), password: passwordInput.value }
+        });
+        if (!validSession(result.session)) {
+          throw new ApiError(403, "email_not_verified", "ایمیل خود را تأیید کنید.");
+        }
+        saveSession(result.session);
+        const profile = await authenticatedRequest("/auth/me");
+        passwordInput.value = "";
+        showChat(profile.user);
+      } catch (error) {
+        if (error.code === "unauthorized" || error.code === "email_not_verified") {
+          clearSession();
+        }
+        showAuth(friendlyError(error));
+      } finally {
+        loginButton.disabled = false;
+        loginButton.textContent = "ورود";
+      }
+    });
+
+    logoutButton.addEventListener("click", async () => {
+      if (logoutButton.disabled) return;
+      logoutButton.disabled = true;
+      logoutButton.textContent = "در حال خروج...";
+      let logoutError = null;
+      let storageError = false;
+      try {
+        await authenticatedRequest("/auth/logout", { body: {} });
+      } catch (error) {
+        logoutError = error;
+      }
+      try {
+        clearSession();
+      } catch {
+        storageError = true;
+      }
+      logoutButton.disabled = false;
+      logoutButton.textContent = "خروج";
+      showAuth(
+        storageError
+          ? "توکن نشست از حافظه مرورگر پاک نشد؛ برای خروج کامل برگه را ببندید و تنظیمات ذخیره‌سازی را بررسی کنید."
+          : logoutError
+          ? `از این دستگاه خارج شدید، اما ابطال نشست روی سرور تأیید نشد. ${friendlyError(logoutError)}`
+          : "با موفقیت از حساب خارج شدید.",
+        storageError || logoutError ? "error" : "success"
+      );
+    });
+
+    chatForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const message = messageInput.value.trim();
+      if (!message || sendButton.disabled || !validSession(session)) return;
       addMessage(message, "user");
-      input.value = "";
-      send.disabled = true;
+      messageInput.value = "";
+      sendButton.disabled = true;
       const waiting = addMessage("در حال فکر کردن…", "bot");
       try {
-        const response = await fetch("/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message })
+        const data = await authenticatedRequest("/chat", {
+          body: { message }
         });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "پاسخی از سرور دریافت نشد.");
         waiting.textContent = data.reply;
       } catch (error) {
         waiting.classList.add("error");
-        waiting.textContent = error.message || "ارتباط با سرور ممکن نشد.";
+        waiting.textContent = friendlyError(error);
+        if (!validSession(session) || error.code === "email_not_verified") {
+          try { clearSession(); } catch {}
+          showAuth("نشست شما پایان یافته است؛ دوباره وارد شوید.");
+        }
       } finally {
-        send.disabled = false;
-        input.focus();
+        sendButton.disabled = false;
+        if (!appScreen.hidden) messageInput.focus();
         messages.scrollTop = messages.scrollHeight;
       }
     });
+
+    async function restoreSession() {
+      let saved;
+      try {
+        const raw = sessionStorage.getItem(SESSION_KEY);
+        saved = raw ? JSON.parse(raw) : null;
+      } catch {
+        try { clearSession(); } catch {}
+        showAuth("نشست ذخیره‌شده قابل خواندن نیست؛ دوباره وارد شوید.");
+        return;
+      }
+      if (!saved) {
+        showAuth();
+        return;
+      }
+      if (!validSession(saved)) {
+        try { clearSession(); } catch {}
+        showAuth("نشست ذخیره‌شده معتبر نیست؛ دوباره وارد شوید.");
+        return;
+      }
+      session = saved;
+      showAuth("در حال بررسی نشست...", "status");
+      try {
+        const profile = await authenticatedRequest("/auth/me");
+        showChat(profile.user);
+      } catch (error) {
+        if (!validSession(session) || error.code === "email_not_verified") {
+          try { clearSession(); } catch {}
+          showAuth("نشست شما پایان یافته است؛ دوباره وارد شوید.");
+          return;
+        }
+        showAuth(friendlyError(error));
+      }
+    }
+
+    restoreSession();
   </script>
 </body>
 </html>
