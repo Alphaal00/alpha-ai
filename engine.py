@@ -3,7 +3,6 @@
 This module deliberately has no remote-model, API-key, network, or third-party
 runtime dependency. It is an initial symbolic core, not a trained neural LM.
 """
-import re
 import sqlite3
 from pathlib import Path
 
@@ -76,7 +75,11 @@ def _status(db, user_id):
 
 def _normalize(text):
     text = text.strip().lower()
-    return re.sub(r"[؟?!.,،؛:؛]+$", "", text).strip()
+    punctuation = "؟?!.,،؛:"
+    end = len(text)
+    while end > 0 and text[end - 1] in punctuation:
+        end -= 1
+    return text[:end].strip()
 
 
 def _local_reply(db, message, user_id):
