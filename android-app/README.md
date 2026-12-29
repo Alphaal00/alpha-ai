@@ -14,18 +14,20 @@ Android project.
 
 ## Configure and run
 
-Set `API_BASE_URL` to the HTTPS origin serving `server.py`; do not include a
-path such as `/chat` or `/health`, a query, or a fragment. For example:
+The default backend is the ALPHA production HTTPS service at
+`https://alpha-ai-api-production.up.railway.app`. You can override it with
+`API_BASE_URL` (without a path such as `/chat` or `/health`, query, or
+fragment):
 
 ```sh
 export API_BASE_URL="https://api.example.com"
 gradle :app:installDebug
 ```
 
-For Android Studio, open this directory as a Gradle project and set
-`API_BASE_URL` in the Gradle run environment or pass it as a Gradle project
-property. If the value is missing, the app explains that it cannot connect.
-Plain HTTP endpoints are rejected; Android cleartext traffic is disabled.
+For Android Studio, set `API_BASE_URL` in the Gradle run environment or pass
+it as a Gradle project property to use another HTTPS server. The local offline
+mode remains available when the backend cannot be reached. Plain HTTP
+endpoints are rejected; Android cleartext traffic is disabled.
 
 ## Test-only CI output
 
@@ -53,7 +55,7 @@ The workflow requires these exact Actions secrets:
 - `ALPHA_STORE_PASSWORD` — keystore password
 - `ALPHA_KEY_PASSWORD` — upload-key password
 - `ALPHA_KEY_ALIAS` — alias of the existing upload key
-- `API_BASE_URL` — public HTTPS origin for the backend, without a path
+- `API_BASE_URL` — optional override for the public HTTPS backend origin; the default production URL is compiled into the app
 
 Use the existing owner upload keystore from previous releases; never generate
 a replacement or change its passwords or alias. First inspect its actual type
