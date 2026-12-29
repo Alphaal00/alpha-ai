@@ -191,7 +191,7 @@ jobs:
         working-directory: android-app
         env:
           API_BASE_URL: ${{ secrets.API_BASE_URL || 'https://alpha-ai-api-production.up.railway.app' }}
-          APP_VERSION_CODE: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.version_code) || '1' }}
+          APP_VERSION_CODE: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.version_code) || '2' }}
           ALPHA_STORE_FILE: ${{ steps.keystore.outputs.keystore_file }}
           ALPHA_STORE_TYPE: ${{ steps.keystore.outputs.store_type }}
           ALPHA_STORE_PASSWORD: ${{ secrets.ALPHA_STORE_PASSWORD }}
