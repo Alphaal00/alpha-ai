@@ -4,7 +4,7 @@ plugins {
 
 def apiBaseUrl = providers.gradleProperty("API_BASE_URL")
         .orElse(providers.environmentVariable("API_BASE_URL"))
-        .getOrElse("")
+        .getOrElse("https://alpha-ai-api-production.up.railway.app")
 def appVersionCode
 try {
     appVersionCode = Integer.parseInt(providers.gradleProperty("VERSION_CODE").getOrElse("1"))
@@ -55,7 +55,7 @@ android {
         minSdk 23
         targetSdk 36
         versionCode appVersionCode
-        versionName "6.0"
+        versionName "6.0.1"
         buildConfigField "String", "API_BASE_URL", "\"${apiBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\""
     }
 
