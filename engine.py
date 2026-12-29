@@ -123,6 +123,23 @@ def _local_reply(db, message, user_id):
         return "من ALPHA AI هستم؛ هسته فعلی من مستقل و آفلاین است و پاسخ‌ها را با قواعد محلی تولید می‌کند."
     if any(term in clean for term in ("اینترنت", "وب", "جستجو", "search", "internet")):
         return "هسته فعلی برای پردازش گفتگو به اینترنت یا API مدل بیرونی متصل نمی‌شود. قابلیت جست‌وجوی وب باید به‌صورت ماژول جانبی جداگانه اضافه شود."
+    # Small from-scratch neural intent classifier for familiar variants.
+    try:
+        from neural_core import predict
+        intent, confidence = predict(message)
+        if confidence >= 0.78:
+            neural_replies = {
+                "greeting": "سلام! من ALPHA CORE هستم؛ هسته محلی و مستقل.",
+                "thanks": "خواهش می‌کنم.",
+                "identity": "من ALPHA AI هستم؛ هسته فعلی آفلاین است و از شبکه عصبی کوچک آموزش‌دیده برای تشخیص چند نیت پایه استفاده می‌کند.",
+                "help": "فرمان‌های آفلاین: یادداشت <متن>، حافظه، وضعیت و کمک.",
+                "wellbeing": "ممنون؛ هسته محلی فعال است و حافظه SQLite در دسترس است.",
+            }
+            if intent in neural_replies:
+                return neural_replies[intent]
+    except (ImportError, OSError, ValueError, KeyError):
+        pass
+
     return (
         "پیامت را در حافظه گفتگو ثبت کردم، اما هسته آفلاین فعلی هنوز دانش یا قاعده "
         "کافی برای پاسخ دقیق به این موضوع ندارد. این محدودیت واقعی نسخه پایه است؛ "
