@@ -38,11 +38,9 @@ base64 -w 0 /مسیر/به/کلید-اصلی-مالک
 | `ALPHA_STORE_PASSWORD` | رمز فعلی keystore |
 | `ALPHA_KEY_PASSWORD` | رمز فعلی کلید خصوصی |
 | `ALPHA_KEY_ALIAS` | alias واقعی کلید اصلی |
-| `API_BASE_URL` | origin عمومی HTTPS، مانند `https://api.example.com` |
 
-`API_BASE_URL` باید فقط origin سرور باشد؛ مسیرهایی مانند `/chat`، `/health`،
-هر مسیر دیگر، query و fragment را وارد نکنید. کلید Groq و تنظیمات Supabase
-فقط روی Backend می‌مانند و Secretهای انتشار Android نیستند.
+
+نشانی HTTPS سرور تولیدی در workflow و تنظیمات پیش‌فرض Gradle تعیین شده و Secret نیست. برای ساخت سفارشی می‌توان `API_BASE_URL` را در محیط Gradle override کرد. کلید Groq و تنظیمات Supabase فقط روی Backend می‌مانند و Secretهای انتشار Android نیستند.
 
 ## ۳. ساخت آزمایشی در برابر ساخت انتشار
 
@@ -66,7 +64,7 @@ base64 -w 0 /مسیر/به/کلید-اصلی-مالک
 ## ۴. دریافت فایل‌ها و انتشار در GitHub
 
 از صفحهٔ Actions، اجرای موفق **Signed Android release** را باز کنید و artifact
-`alpha-ai-6.0-signed-android` را دانلود کنید. APK برای نصب آزمایشی روی گوشی
+`alpha-ai-6.0.1-signed-android` را دانلود کنید. APK برای نصب آزمایشی روی گوشی
 است؛ AAB فایل بسته‌بندی انتشار Google Play است و مستقیماً روی گوشی نصب
 نمی‌شود.
 
