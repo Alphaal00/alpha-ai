@@ -1,8 +1,15 @@
 # ALPHA AI 6.0
 
-A Persian-first chat application built with Python's standard library. It uses
-`http.server` for the web server, SQLite for persistent conversation memory,
-and Groq's OpenAI-compatible chat completions API for model responses.
+A Persian-first chat application with an offline-first symbolic core and
+SQLite-backed conversation memory. The current ALPHA CORE foundation uses only
+Python's standard library and does not call Groq, OpenAI, Gemini, or another
+remote language-model API.
+
+**Capability boundary:** this is an independent deterministic/rule-based
+foundation, not yet a capable trained neural language model. Broad natural
+language generation requires a separately designed model, licensed training
+data, training runs, held-out evaluation, and deployment integration. No
+pretrained weights are used by this core.
 
 ## Run
 
@@ -13,16 +20,17 @@ python server.py
 ```
 
 The app listens on `0.0.0.0:8765` by default. Set `PORT` to change the port.
-Configure `GROQ_API_KEY` in the environment or in a local `.env` file next to
-`engine.py`. The optional `GROQ_MODEL` variable defaults to
-`openai/gpt-oss-20b`. Keep `.env` private; it is excluded from version control.
-
 The SQLite database (`alpha_memory.db`) is created beside the application.
-`GET /health` provides a JSON health status. The local chat commands are:
+`GET /health` provides a JSON health status. Offline commands include:
 
 - `یادداشت <متن>` — save a note
 - `حافظه` — show the 10 most recent notes
-- `وضعیت` — show model, memory, core, and message-count status
+- `وضعیت` — show core, memory, and message-count status
+- `کمک` — show available offline commands
+
+Unknown topics receive an explicit limitation response instead of being sent
+to a cloud model or silently failing. The current rule-based core has limited
+coverage and must not be represented as a trained general-purpose AI.
 
 ## Authentication setup
 
@@ -41,17 +49,18 @@ Variables, or in the ignored `.env` file locally) before enabling accounts:
 - `SUPABASE_ANON_KEY` or `SUPABASE_PUBLISHABLE_KEY` — public project key used
   by the backend to call Supabase Auth; never use a service-role key
 - `ALPHA_OWNER_EMAIL` — verified Supabase account email that receives the
-  owner designation; Railway sets this to `smhmdamyn355@gmail.com`
+  owner designation
 - `SUPABASE_AUTH_REDIRECT_URL=alphaai://auth-callback` — optional Android
   verification and password-recovery deep link
-- `GROQ_API_KEY` — stays on the Python server and is never sent to Android
-- Email OTP is the primary web sign-in method. The app calls Supabase Auth `/otp` and `/verify`; configure the Supabase Magic Link email template to display `{{ .Token }}` so users receive a six-digit code. No Google OAuth or SMS provider is required.
+- Email OTP is the primary web sign-in method. The app calls Supabase Auth
+  `/otp` and `/verify`; configure the Supabase Magic Link email template to
+  display `{{ .Token }}` so users receive a six-digit code.
 
 Railway provides `PORT`; do not hard-code a different port. The web client is
 served by the same Railway service as the API and uses same-origin requests.
 Do not add wildcard CORS access or put Supabase keys in `ui_6.html`; the
-browser stores its tab-scoped session in `sessionStorage`. The
-Android client is native and does not depend on browser CORS.
+browser stores its tab-scoped session in `sessionStorage`. The Android
+client is native and does not depend on browser CORS.
 
 In Supabase Auth, enable email/password sign-in and email confirmation. Add
 `alphaai://auth-callback` to the project's allowed redirect URLs. Confirmation
@@ -61,22 +70,20 @@ fragment. The runtime rate limit is per source IP and hashed email/token in
 SQLite; keep an additional rate limit at the public reverse proxy, since
 proxy deployments otherwise share one observed client address.
 
-Private chat API calls now require `Authorization: Bearer <access_token>`.
+Private chat API calls require `Authorization: Bearer <access_token>`.
 `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/recover`,
 `/auth/resend-verification`, and `/auth/verify` are public authentication
-operations; `/auth/me`, `/auth/profile`, `/auth/password`, `/auth/logout`, and
-`/chat` require a valid, email-confirmed Supabase session. Tokens are encrypted
-using Android Keystore-backed AES-GCM before storage on the device.
+operations; `/auth/me`, `/auth/profile`, `/auth/password`, `/auth/logout`,
+and `/chat` require a valid, email-confirmed Supabase session. Tokens are
+encrypted using Android Keystore-backed AES-GCM before storage on the device.
 
 The web UI at `/` uses email OTP as its primary sign-in path through
 `POST /auth/otp/send` and `POST /auth/otp/verify`. The legacy email/password
 flow remains available as a secondary fallback. The UI restores and refreshes
 sessions through `/auth/me` and `/auth/refresh`, and calls `/auth/logout`
-before clearing local session tokens. Chat requests send the
-access token to the existing protected `/chat` route; logged-out users see
-only the sign-in form. The web client displays login progress and Persian
-errors without exposing provider keys. Do not expose an unauthenticated chat
-proxy or Supabase service-role secret publicly. Serve the API only over HTTPS.
+before clearing local session tokens. Chat requests send the access token to
+the protected `/chat` route; logged-out users see only the sign-in form.
+Serve the API only over HTTPS.
 
 ## Email OTP sign-in
 
@@ -91,13 +98,11 @@ Google OAuth is not used by the web sign-in flow.
 ## Android app
 
 A native Android client is in [`android-app`](android-app/README.md). It calls
-the `/chat` API over HTTPS and never contains the Groq key. The Python server
-must be deployed behind HTTPS before configuring a release build. Do not expose
-the current unauthenticated chat endpoint directly to the internet without
-upstream rate limits, quotas, and monitoring; requests to the API can incur
-provider charges. The regular `android-build.yml` workflow is test-only: it
-builds and uploads a debug APK artifact (`alpha-ai-android-debug-ci`, retained
-for 7 days). It does not build or label an AAB as a release.
+the `/chat` API over HTTPS. The backend core no longer requires a remote
+language-model provider. The regular `android-build.yml` workflow is
+test-only: it builds and uploads a debug APK artifact
+(`alpha-ai-android-debug-ci`, retained for 7 days). It does not build or
+label an AAB as a release.
 
 For signed delivery, configure the five owner-managed GitHub Actions secrets
 and manually run `.github/workflows/android-release.yml`. It checks the live
