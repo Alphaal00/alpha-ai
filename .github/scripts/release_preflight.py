@@ -1,8 +1,9 @@
-""""Release preflight checks that never print secret values or backend URLs."""
+"""Release preflight checks that never print secret values or backend URLs."""
 
 import argparse
 import json
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -66,27 +67,37 @@ def verify_health_payload(status, body):
         raise PreflightError("The HTTPS backend is not reporting ALPHA AI 6.0 online.")
 
 
-def check_backend(value, opener=urllib.request.urlopen):
+def check_backend(value, opener=urllib.request.urlopen, sleep=time.sleep):
     base_url = validate_api_base_url(value)
     request = urllib.request.Request(
         base_url + "/health",
         headers={"Accept": "application/json"},
         method="GET",
     )
-    try:
-        if opener is urllib.request.urlopen:
-            opener = urllib.request.build_opener(HTTPSOnlyRedirectHandler()).open
-        with opener(request, timeout=20) as response:
-            body = response.read(64 * 1024 + 1)
-            if len(body) > 64 * 1024:
-                raise PreflightError("The HTTPS backend health response is too large.")
-            verify_health_payload(response.status, body)
-    except urllib.error.HTTPError as error:
-        raise PreflightError(
-            f"The HTTPS backend returned HTTP {error.code} during the health check."
-        ) from error
-    except (urllib.error.URLError, TimeoutError, OSError) as error:
-        raise PreflightError("The HTTPS backend could not be reached.") from error
+    if opener is urllib.request.urlopen:
+        opener = urllib.request.build_opener(HTTPSOnlyRedirectHandler()).open
+
+    for attempt in range(4):
+        try:
+            with opener(request, timeout=20) as response:
+                body = response.read(64 * 1024 + 1)
+                if len(body) > 64 * 1024:
+                    raise PreflightError("The HTTPS backend health response is too large.")
+                verify_health_payload(response.status, body)
+                return
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or attempt == 3:
+                raise PreflightError(
+                    f"The HTTPS backend returned HTTP {error.code} during the health check."
+                ) from error
+            retry_after = error.headers.get("Retry-After", "")
+            try:
+                delay = min(max(int(retry_after), 1), 60)
+            except (TypeError, ValueError):
+                delay = 5 * (2 ** attempt)
+            sleep(delay)
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            raise PreflightError("The HTTPS backend could not be reached.") from error
 
 
 def main():
