@@ -12,7 +12,7 @@ import java.util.Locale;
 
 final class LocalCore extends SQLiteOpenHelper {
     private static final String DB_NAME = "alpha_local_core.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     static final class Message {
         final String role;
@@ -23,14 +23,14 @@ final class LocalCore extends SQLiteOpenHelper {
         }
     }
 
-    LocalCore(Context context) {
+    private NeuralIntentCore neuralCore;\n\n    LocalCore(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
     }
 
     @Override
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, content TEXT NOT NULL, created_at INTEGER NOT NULL)");
-        db.execSQL("CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, content TEXT NOT NULL, created_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, content TEXT NOT NULL, created_at INTEGER NOT NULL)");\n        db.execSQL("CREATE TABLE model_state (name TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)");
     }
 
     @Override
@@ -70,7 +70,7 @@ final class LocalCore extends SQLiteOpenHelper {
                 db.insertOrThrow("notes", null, values);
                 answer = "یادداشت در حافظه SQLite همین دستگاه ذخیره شد.";
             }
-        } else if (isGreeting(clean)) {
+        } else if (prediction != null && prediction.confidence >= 0.78\n                && "greeting".equals(prediction.label)) {\n            answer = "سلام! من ALPHA CORE هستم؛ شبکه عصبی محلی و حافظه SQLite روی همین دستگاه فعال‌اند.";\n        } else if (prediction != null && prediction.confidence >= 0.78\n                && "thanks".equals(prediction.label)) {\n            answer = "خواهش می‌کنم؛ خوشحالم که مفید بودم.";\n        } else if (prediction != null && prediction.confidence >= 0.78\n                && "identity".equals(prediction.label)) {\n            answer = "من ALPHA AI هستم؛ هسته مستقل آفلاین با شبکه عصبی کوچک تشخیص نیت و حافظه SQLite. این مدل هنوز زبان‌ساز عمومی نیست.";\n        } else if (prediction != null && prediction.confidence >= 0.78\n                && "help".equals(prediction.label)) {\n            answer = "فرمان‌های آفلاین: یادداشت <متن>، حافظه، وضعیت، پاک کردن حافظه. شبکه عصبی فعلی پنج نیت پایه را تشخیص می‌دهد.";\n        } else if (prediction != null && prediction.confidence >= 0.78\n                && "wellbeing".equals(prediction.label)) {\n            answer = "هسته محلی فعال است؛ شبکه عصبی کوچک و حافظه SQLite در دسترس‌اند.";\n        } else if (isGreeting(clean)) {
             answer = "سلام! من ALPHA CORE هستم؛ هسته محلی و مستقل روی همین دستگاه.";
         } else if (clean.equals("خوبی") || clean.equals("حالت چطوره") || clean.equals("چطوری")) {
             answer = "ممنون؛ هسته آفلاین فعال است و حافظه محلی در دسترس است.";
