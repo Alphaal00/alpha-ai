@@ -62,6 +62,14 @@ final class NeuralIntentCore {
     }
 
     Prediction predict(String text) {
+        List<String> words = tokens(text);
+        if (words.isEmpty() || words.size() > 12) return null;
+        int knownWords = 0;
+        for (String word : words) {
+            if (vocabulary.contains(word)) knownWords++;
+        }
+        // Reject mixed or mostly unknown messages instead of guessing an intent.
+        if (knownWords == 0 || ((double) knownWords / words.size()) < 0.65) return null;
         double[] input = vectorize(text);
         double norm = 0.0;
         for (double value : input) norm += value * value;
@@ -189,8 +197,18 @@ final class NeuralIntentCore {
             JSONArray offsets = model.getJSONArray("bias");
             bias = new double[offsets.length()];
             for (int i = 0; i < offsets.length(); i++) bias[i] = offsets.getDouble(i);
-            return weights.length == LABELS.length && bias.length == LABELS.length
-                    && weights[0].length == vocabulary.size();
+            if (weights.length != LABELS.length || bias.length != LABELS.length
+                    || vocabulary.isEmpty()) return false;
+            for (double[] row : weights) {
+                if (row.length != vocabulary.size()) return false;
+                for (double value : row) {
+                    if (Double.isNaN(value) || Double.isInfinite(value)) return false;
+                }
+            }
+            for (double value : bias) {
+                if (Double.isNaN(value) || Double.isInfinite(value)) return false;
+            }
+            return true;
         } catch (Exception ignored) {
             vocabulary.clear();
             weights = null;
