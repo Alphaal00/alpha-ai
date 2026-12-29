@@ -22,6 +22,7 @@ class _ResultsParser(HTMLParser):
         classes = set(attrs.get("class", "").split())
         if tag == "a" and "result__a" in classes:
             self._finish_capture()
+            self._commit_active()
             self._active = {"title": "", "url": attrs.get("href", "")}
             self._capture = "title"
             self._parts = []
@@ -47,9 +48,11 @@ class _ResultsParser(HTMLParser):
                 self._active[self._capture] = value
         self._capture = None
         self._parts = []
+
+    def _commit_active(self):
         if self._active and self._active.get("title") and self._active.get("url"):
             self.results.append(self._active)
-            self._active = None
+        self._active = None
 
 
 def _real_url(href):
@@ -88,6 +91,9 @@ def search_web(query, limit=5, timeout=8):
     html = raw.decode("utf-8", "replace")
     parser = _ResultsParser()
     parser.feed(html)
+    parser.close()
+    parser._finish_capture()
+    parser._commit_active()
     results = []
     seen = set()
     for item in parser.results:
