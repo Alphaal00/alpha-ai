@@ -152,8 +152,11 @@ final class LocalCore extends SQLiteOpenHelper {
     }
 
     private String normalize(String value) {
-        return value.trim().toLowerCase(Locale.ROOT)
-                .replace('ي', 'ی').replace('ك', 'ک')
-                .replaceAll("[؟?!.,،؛:]+$", "").trim();
+        String text = value.trim().toLowerCase(Locale.ROOT)
+                .replace('ي', 'ی').replace('ك', 'ک');
+        String punctuation = "؟?!.,،؛:";
+        int end = text.length();
+        while (end > 0 && punctuation.indexOf(text.charAt(end - 1)) >= 0) end--;
+        return text.substring(0, end).trim();
     }
 }
