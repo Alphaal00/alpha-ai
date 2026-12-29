@@ -80,7 +80,9 @@ def load_model(path=MODEL_PATH):
 def predict(text, model=None):
     model = model or load_model()
     if not model:
-        return None, 0.0
+        # First-run bootstrap: train locally from random initialization and persist.
+        model = train()
+        save_model(model)
     vocab = {word: i for i, word in enumerate(model["vocab"])}
     x = [0.0] * len(vocab)
     for word in tokenize(text):
