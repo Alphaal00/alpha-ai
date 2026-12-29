@@ -117,7 +117,7 @@ final class LocalCore extends SQLiteOpenHelper {
                 "SELECT content FROM notes ORDER BY id DESC LIMIT 20", null)) {
             while (cursor.moveToNext()) {
                 count++;
-                result.append("\\n").append(count).append(". ").append(cursor.getString(0));
+                result.append("\n").append(count).append(". ").append(cursor.getString(0));
             }
         }
         if (count == 0) return "هنوز یادداشتی در حافظه محلی ثبت نشده است.";
