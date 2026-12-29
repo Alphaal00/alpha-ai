@@ -51,7 +51,9 @@ def _load_dotenv():
 
 def get_config():
     _load_dotenv()
+    mode = os.environ.get("ALPHA_MODE", "offline").strip().lower()
     return {
+        "mode": "online" if mode == "online" else "offline",
         "api_key": os.environ.get("GROQ_API_KEY", "").strip(),
         "model": os.environ.get("GROQ_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL,
     }
@@ -196,8 +198,13 @@ def respond(db, message, user_id="local"):
         db.commit()
         return reply
 
-    if not config["api_key"]:
-        raise EngineError("GROQ_API_KEY is not configured.")
+    if config["mode"] != "online" or not config["api_key"]:
+        from alpha_local_core import load_or_train
+        local_model = load_or_train()
+        reply = local_model.reply(message)
+        _save_message(db, "assistant", reply, user_id)
+        db.commit()
+        return reply
 
     history = db.execute(
         "SELECT role, content FROM messages WHERE user_id = ? "
