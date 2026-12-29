@@ -36,7 +36,8 @@ public final class MainActivity extends Activity {
     private static final int ACCENT = Color.rgb(57, 121, 220);
 
     private final ExecutorService requests = Executors.newSingleThreadExecutor();
-    private AuthTokenStore tokenStore;\n    private LocalCore localCore;
+    private AuthTokenStore tokenStore;
+    private LocalCore localCore;
     private AuthApi authApi;
     private LinearLayout root;
     private LinearLayout content;
@@ -64,6 +65,7 @@ public final class MainActivity extends Activity {
         window.setStatusBarColor(BACKGROUND);
         window.setNavigationBarColor(BACKGROUND);
         window.getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        localCore = new LocalCore(this);
         try {
             tokenStore = new AuthTokenStore(this);
         } catch (GeneralSecurityException | IOException error) {
@@ -77,7 +79,8 @@ public final class MainActivity extends Activity {
         }
         handleAuthLink(getIntent().getData());
         if (authApi == null) {
-            showAuth("ورود", "نشانی سرور HTTPS پیکربندی نشده است.");
+            showAuth("حالت مستقل آفلاین", "سرور آنلاین تنظیم نشده است. می‌توانید از هسته محلی و حافظه SQLite همین دستگاه استفاده کنید.");
+            addButton("شروع گفتگوی آفلاین", this::showOfflineChat);
             return;
         }
         loadExistingSession();
@@ -243,6 +246,7 @@ public final class MainActivity extends Activity {
         });
         addLink("حساب ندارید؟ ثبت‌نام", () -> showRegistration(null));
         addLink("فراموشی رمز عبور", () -> showForgotPassword(null));
+        addLink("استفاده از هسته مستقل آفلاین", this::showOfflineChat);
         addLink("پیوند تأیید ایمیل را باز کنید", () ->
                 showVerification(pendingEmail, "ایمیل تأیید خود را باز کنید یا دوباره ارسال کنید."));
     }
