@@ -227,11 +227,17 @@ final class NeuralIntentCore {
                     return false;
                 }
                 for (double value : row) {
-                    if (Double.isNaN(value) || Double.isInfinite(value)) return false;
+                    if (Double.isNaN(value) || Double.isInfinite(value)) {
+                        resetModel();
+                        return false;
+                    }
                 }
             }
             for (double value : bias) {
-                if (Double.isNaN(value) || Double.isInfinite(value)) return false;
+                if (Double.isNaN(value) || Double.isInfinite(value)) {
+                    resetModel();
+                    return false;
+                }
             }
             return true;
         } catch (Exception ignored) {
