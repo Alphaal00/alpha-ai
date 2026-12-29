@@ -100,12 +100,12 @@ test-only: it builds and uploads a debug APK artifact
 (`alpha-ai-android-debug-ci`, retained for 7 days). It does not build or
 label an AAB as a release.
 
-For signed delivery, configure the five owner-managed GitHub Actions secrets
+For signed delivery, configure the four owner-managed GitHub Actions signing secrets
 and manually run `.github/workflows/android-release.yml`. It checks the live
 HTTPS backend, validates the existing owner keystore and key credentials,
 runs Python and Android release tests, builds `app-release.apk` and
 `app-release.aab`, verifies their signatures, and uploads
-`alpha-ai-6.0-signed-android` for 30 days. With the `publish_internal` option
+`alpha-ai-6.0.1-signed-android` for 30 days. With the `publish_internal` option
 enabled and a configured Google Play service-account secret, the same run can
 upload the signed AAB to internal testing. After testing, the owner promotes
 that release to production manually in Play Console. Store listing and privacy
