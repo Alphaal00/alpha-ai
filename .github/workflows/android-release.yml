@@ -19,6 +19,8 @@ on:
         type: number
         default: 2
   push:
+    branches:
+      - "main"
     tags:
       - "v6.0.1"
 
@@ -357,7 +359,7 @@ jobs:
           status: completed
 
   github-release:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     permissions:
