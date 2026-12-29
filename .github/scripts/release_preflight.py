@@ -1,4 +1,4 @@
-"""Release preflight checks that never print secret values or backend URLs."""
+""""Release preflight checks that never print secret values or backend URLs."""
 
 import argparse
 import json
@@ -82,7 +82,9 @@ def check_backend(value, opener=urllib.request.urlopen):
                 raise PreflightError("The HTTPS backend health response is too large.")
             verify_health_payload(response.status, body)
     except urllib.error.HTTPError as error:
-        raise PreflightError("The HTTPS backend health check failed.") from error
+        raise PreflightError(
+            f"The HTTPS backend returned HTTP {error.code} during the health check."
+        ) from error
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise PreflightError("The HTTPS backend could not be reached.") from error
 
