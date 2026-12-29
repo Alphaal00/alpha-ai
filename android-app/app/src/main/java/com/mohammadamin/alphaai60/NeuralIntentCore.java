@@ -57,6 +57,7 @@ final class NeuralIntentCore {
         this.database = database;
         if (!load()) {
             trainFromScratch();
+            validateTraining();
             save();
         }
     }
@@ -82,6 +83,19 @@ final class NeuralIntentCore {
             if (probabilities[i] > probabilities[best]) best = i;
         }
         return new Prediction(LABELS[best], probabilities[best]);
+    }
+
+    private void validateTraining() {
+        for (String[] row : TRAINING) {
+            Prediction prediction = predict(row[0]);
+            if (prediction == null || !row[1].equals(prediction.label)
+                    || prediction.confidence < 0.78) {
+                throw new IllegalStateException("On-device intent model failed its training self-check.");
+            }
+        }
+        if (predict("کوانتوم چیست") != null) {
+            throw new IllegalStateException("Intent model accepted an out-of-vocabulary phrase.");
+        }
     }
 
     private void trainFromScratch() {
@@ -185,6 +199,11 @@ final class NeuralIntentCore {
                 "name=?", new String[]{MODEL_KEY}, null, null, null)) {
             if (!cursor.moveToFirst()) return false;
             JSONObject model = new JSONObject(cursor.getString(0));
+            if (model.optInt("model_version", -1) != 1
+                    || !"bag-of-words-dense-softmax".equals(model.optString("architecture"))) {
+                resetModel();
+                return false;
+            }
             JSONArray words = model.getJSONArray("vocab");
             for (int i = 0; i < words.length(); i++) vocabulary.add(words.getString(i));
             JSONArray rows = model.getJSONArray("weights");
@@ -198,9 +217,15 @@ final class NeuralIntentCore {
             bias = new double[offsets.length()];
             for (int i = 0; i < offsets.length(); i++) bias[i] = offsets.getDouble(i);
             if (weights.length != LABELS.length || bias.length != LABELS.length
-                    || vocabulary.isEmpty()) return false;
+                    || vocabulary.isEmpty()) {
+                resetModel();
+                return false;
+            }
             for (double[] row : weights) {
-                if (row.length != vocabulary.size()) return false;
+                if (row.length != vocabulary.size()) {
+                    resetModel();
+                    return false;
+                }
                 for (double value : row) {
                     if (Double.isNaN(value) || Double.isInfinite(value)) return false;
                 }
@@ -210,11 +235,15 @@ final class NeuralIntentCore {
             }
             return true;
         } catch (Exception ignored) {
-            vocabulary.clear();
-            weights = null;
-            bias = null;
+            resetModel();
             return false;
         }
+    }
+
+    private void resetModel() {
+        vocabulary.clear();
+        weights = null;
+        bias = null;
     }
 
     private void save() {
@@ -230,6 +259,7 @@ final class NeuralIntentCore {
             }
             JSONArray offsets = new JSONArray();
             for (double value : bias) offsets.put(value);
+            model.put("model_version", 1);
             model.put("vocab", words);
             model.put("weights", rows);
             model.put("bias", offsets);
