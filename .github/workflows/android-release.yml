@@ -41,13 +41,13 @@ jobs:
           ALPHA_STORE_PASSWORD: ${{ secrets.ALPHA_STORE_PASSWORD }}
           ALPHA_KEY_PASSWORD: ${{ secrets.ALPHA_KEY_PASSWORD }}
           ALPHA_KEY_ALIAS: ${{ secrets.ALPHA_KEY_ALIAS }}
-          API_BASE_URL: "https://alpha-ai-api-production.up.railway.app"
+          API_BASE_URL: "https://alpha-ai-api-production-09ca2000.up.railway.app"
         run: python3 .github/scripts/release_preflight.py --check-secrets
 
       - name: Verify public HTTPS backend
         id: backend
         env:
-          API_BASE_URL: "https://alpha-ai-api-production.up.railway.app"
+          API_BASE_URL: "https://alpha-ai-api-production-09ca2000.up.railway.app"
         run: python3 .github/scripts/release_preflight.py --check-backend
 
       - name: Run Python tests and syntax checks
@@ -190,7 +190,7 @@ jobs:
         id: android_build
         working-directory: android-app
         env:
-          API_BASE_URL: "https://alpha-ai-api-production.up.railway.app"
+          API_BASE_URL: "https://alpha-ai-api-production-09ca2000.up.railway.app"
           APP_VERSION_CODE: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.version_code) || '2' }}
           ALPHA_STORE_FILE: ${{ steps.keystore.outputs.keystore_file }}
           ALPHA_STORE_TYPE: ${{ steps.keystore.outputs.store_type }}
