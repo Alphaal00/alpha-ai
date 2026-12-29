@@ -107,19 +107,21 @@ def _save_message(db, role, content, user_id):
     )
 
 
-def _status(db, model, user_id):
+def _status(db, model, user_id, mode="offline"):
     total = db.execute(
         "SELECT COUNT(*) FROM messages WHERE user_id = ?", (user_id,)
     ).fetchone()[0]
+    model_line = f"MODEL: {model}" if mode == "online" else "MODEL: LOCAL NEURAL CORE"
     return (
         f"{CORE_NAME}: ONLINE\n"
         "SQLITE MEMORY: ACTIVE\n"
-        f"MODEL: {model}\n"
+        f"MODE: {mode.upper()}\n"
+        f"{model_line}\n"
         f"TOTAL MESSAGES: {total}"
     )
 
 
-def _local_reply(db, message, model, user_id):
+def _local_reply(db, message, model, user_id, mode):
     if message == "حافظه":
         rows = db.execute(
             "SELECT content FROM notes WHERE user_id = ? ORDER BY id DESC LIMIT 10",
@@ -131,7 +133,7 @@ def _local_reply(db, message, model, user_id):
             f"{index}. {row[0]}" for index, row in enumerate(rows, start=1)
         )
     if message == "وضعیت":
-        return _status(db, model, user_id)
+        return _status(db, model, user_id, mode)
     prefix = "یادداشت "
     if message.startswith(prefix):
         note = message[len(prefix):].strip()
@@ -192,7 +194,8 @@ def respond(db, message, user_id="local"):
     _save_message(db, "user", message, user_id)
     db.commit()
 
-    reply = _local_reply(db, message, config["model"], user_id)
+    actual_mode = "online" if config["mode"] == "online" and config["api_key"] else "offline"
+    reply = _local_reply(db, message, config["model"], user_id, actual_mode)
     if reply is not None:
         _save_message(db, "assistant", reply, user_id)
         db.commit()
