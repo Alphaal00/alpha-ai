@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
 
     private final ExecutorService requests = Executors.newSingleThreadExecutor();
     private AuthTokenStore tokenStore;
+    private LocalCore localCore;
     private AuthApi authApi;
     private LinearLayout root;
     private LinearLayout content;
@@ -64,6 +65,7 @@ public final class MainActivity extends Activity {
         window.setStatusBarColor(BACKGROUND);
         window.setNavigationBarColor(BACKGROUND);
         window.getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        localCore = new LocalCore(this);
         try {
             tokenStore = new AuthTokenStore(this);
         } catch (GeneralSecurityException | IOException error) {
@@ -77,7 +79,8 @@ public final class MainActivity extends Activity {
         }
         handleAuthLink(getIntent().getData());
         if (authApi == null) {
-            showAuth("ورود", "نشانی سرور HTTPS پیکربندی نشده است.");
+            showAuth("حالت مستقل آفلاین", "سرور آنلاین تنظیم نشده است. می‌توانید از هسته محلی و حافظه SQLite همین دستگاه استفاده کنید.");
+            addButton("شروع گفتگوی آفلاین", this::showOfflineChat);
             return;
         }
         loadExistingSession();
@@ -243,6 +246,7 @@ public final class MainActivity extends Activity {
         });
         addLink("حساب ندارید؟ ثبت‌نام", () -> showRegistration(null));
         addLink("فراموشی رمز عبور", () -> showForgotPassword(null));
+        addLink("استفاده از هسته مستقل آفلاین", this::showOfflineChat);
         addLink("پیوند تأیید ایمیل را باز کنید", () ->
                 showVerification(pendingEmail, "ایمیل تأیید خود را باز کنید یا دوباره ارسال کنید."));
     }
@@ -374,6 +378,63 @@ public final class MainActivity extends Activity {
         composer.addView(chatSend, sendParams);
         root.addView(composer);
         setContentView(root);
+    }
+
+    private void showOfflineChat() {
+        buildBase("ALPHA CORE 6.0 | آفلاین", false);
+        addText("این حالت روی همین گوشی اجرا می‌شود؛ بدون اینترنت، حساب کاربری یا API مدل خارجی. یادداشت‌ها در SQLite محلی ذخیره می‌شوند.");
+        addButton("نمایش وضعیت هسته", () -> addMessage(localCore.respond("وضعیت"), false, false));
+        addButton("نمایش حافظه محلی", () -> addMessage(localCore.respond("حافظه"), false, false));
+        addButton("پاک کردن یادداشت‌های محلی", () -> addMessage(localCore.respond("پاک کردن حافظه"), false, false));
+        if (authApi != null) {
+            addLink("بازگشت به ورود آنلاین", () -> showLogin(null));
+        }
+        for (LocalCore.Message message : localCore.recentMessages(30)) {
+            addMessage(message.content, "user".equals(message.role), false);
+        }
+        LinearLayout composer = new LinearLayout(this);
+        composer.setGravity(Gravity.CENTER_VERTICAL);
+        composer.setPadding(dp(12), dp(12), dp(12), dp(14));
+        composer.setBackgroundColor(PANEL);
+        chatInput = new EditText(this);
+        chatInput.setSingleLine(true);
+        chatInput.setTextColor(TEXT);
+        chatInput.setHintTextColor(MUTED);
+        chatInput.setHint("پیام آفلاین خود را بنویسید...");
+        chatInput.setTextSize(15);
+        chatInput.setPadding(dp(15), dp(11), dp(15), dp(11));
+        chatInput.setBackground(roundRect(Color.rgb(11, 17, 32), 14));
+        chatInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(10000)});
+        chatInput.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        chatInput.setOnEditorActionListener((view, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEND) {
+                submitOfflineMessage();
+                return true;
+            }
+            return false;
+        });
+        composer.addView(chatInput, new LinearLayout.LayoutParams(0, dp(52), 1));
+        chatSend = new Button(this);
+        chatSend.setText("ارسال");
+        chatSend.setTextColor(Color.WHITE);
+        chatSend.setAllCaps(false);
+        chatSend.setBackground(roundRect(ACCENT, 14));
+        chatSend.setOnClickListener(view -> submitOfflineMessage());
+        LinearLayout.LayoutParams sendParams = new LinearLayout.LayoutParams(dp(76), dp(52));
+        sendParams.setMargins(dp(8), 0, 0, 0);
+        composer.addView(chatSend, sendParams);
+        root.addView(composer);
+        setContentView(root);
+        scrollToBottom();
+    }
+
+    private void submitOfflineMessage() {
+        String message = chatInput.getText().toString().trim();
+        if (message.isEmpty()) return;
+        chatInput.setText("");
+        addMessage(message, true, false);
+        String reply = localCore.respond(message);
+        addMessage(reply, false, false);
     }
 
     private void submitMessage() {

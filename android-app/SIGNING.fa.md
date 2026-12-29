@@ -1,4 +1,4 @@
-# راهنمای امضای انتشار ALPHA AI 6.0
+# راهنمای امضای انتشار ALPHA AI 6.0.1
 
 این فرایند فقط باید از **کلید انتشار اصلی و موجود مالک** استفاده کند. کلید
 جدید نسازید، فایل کلید را جایگزین نکنید و رمزها یا alias آن را تغییر ندهید؛
@@ -20,7 +20,7 @@ alias انتشار از نوع `PrivateKeyEntry` است. رمز keystore و رم
 آن در دسترس نیست، ساخت انتشار امضاشده را متوقف کنید و از مالک بخواهید همان
 نسخهٔ پشتیبان اصلی را بازیابی کند؛ کلید جایگزین تولید نکنید.
 
-## ۲. تنظیم پنج GitHub Actions Secret
+## ۲. تنظیم چهار GitHub Actions Secret
 
 فایل اصلی را روی رایانهٔ خودتان base64 کنید؛ خروجی را فقط مستقیماً در فرم
 امن GitHub وارد کنید:
@@ -30,7 +30,7 @@ base64 -w 0 /مسیر/به/کلید-اصلی-مالک
 ```
 
 در [صفحهٔ ثبت مستقیم Secrets مخزن](https://github.com/MohammadAmin00/alpha-ai/settings/secrets/actions/new)
-این پنج Repository secret را بسازید:
+این چهار Repository secret را بسازید:
 
 | نام Secret | مقدار |
 | --- | --- |
@@ -38,11 +38,9 @@ base64 -w 0 /مسیر/به/کلید-اصلی-مالک
 | `ALPHA_STORE_PASSWORD` | رمز فعلی keystore |
 | `ALPHA_KEY_PASSWORD` | رمز فعلی کلید خصوصی |
 | `ALPHA_KEY_ALIAS` | alias واقعی کلید اصلی |
-| `API_BASE_URL` | origin عمومی HTTPS، مانند `https://api.example.com` |
 
-`API_BASE_URL` باید فقط origin سرور باشد؛ مسیرهایی مانند `/chat`، `/health`،
-هر مسیر دیگر، query و fragment را وارد نکنید. کلید Groq و تنظیمات Supabase
-فقط روی Backend می‌مانند و Secretهای انتشار Android نیستند.
+
+نشانی HTTPS سرور تولیدی در workflow و تنظیمات پیش‌فرض Gradle تعیین شده و Secret نیست. برای ساخت سفارشی می‌توان `API_BASE_URL` را در محیط Gradle override کرد. کلید Groq و تنظیمات Supabase فقط روی Backend می‌مانند و Secretهای انتشار Android نیستند.
 
 ## ۳. ساخت آزمایشی در برابر ساخت انتشار
 
@@ -59,25 +57,25 @@ base64 -w 0 /مسیر/به/کلید-اصلی-مالک
 پیش از بارگذاری، workflow صحت ساختار AAB، امضای APK با `apksigner`، امضای AAB
 با `jarsigner` و تطابق SHA-256 هر دو گواهی با گواهی کلید اصلی مالک را کنترل
 می‌کند. فقط در صورت موفقیت تمام کنترل‌ها artifact
-`alpha-ai-6.0-signed-android` را برای ۳۰ روز بارگذاری می‌کند. جدول نتیجهٔ
+`alpha-ai-6.0.1-signed-android` را برای ۳۰ روز بارگذاری می‌کند. جدول نتیجهٔ
 مرحله‌ها در خلاصهٔ همان GitHub Actions run ثبت می‌شود. خطاها فقط نام متغیر یا
 علت را اعلام می‌کنند؛ مقدار Secret یا رمز در log چاپ نمی‌شود.
 
 ## ۴. دریافت فایل‌ها و انتشار در GitHub
 
 از صفحهٔ Actions، اجرای موفق **Signed Android release** را باز کنید و artifact
-`alpha-ai-6.0-signed-android` را دانلود کنید. APK برای نصب آزمایشی روی گوشی
+`alpha-ai-6.0.1-signed-android` را دانلود کنید. APK برای نصب آزمایشی روی گوشی
 است؛ AAB فایل بسته‌بندی انتشار Google Play است و مستقیماً روی گوشی نصب
 نمی‌شود.
 
 تا زمانی که workflow موفق نشده و مالک گواهی و هر دو فایل را بررسی و تأیید
 نکرده است، تگ انتشار یا GitHub Release نسازید. پس از تأیید مالک، تگ
-`v6.0.0` workflow امضاشده را اجرا می‌کند و تنها پس از موفقیت همهٔ بررسی‌ها
+`v6.0.1` workflow امضاشده را اجرا می‌کند و تنها پس از موفقیت همهٔ بررسی‌ها
 GitHub Release با APK و AAB ایجاد می‌شود. انتشار در Google Play خودکار نیست
 و به دسترسی و تأیید جداگانهٔ مالک Play Console نیاز دارد.
 
 Application ID برابر `com.mohammadamin.alphaai60`، نام برنامه `ALPHA AI`،
-نسخه `6.0`، رابط فارسی RTL، Supabase Auth و اتصال Backend حفظ می‌شوند. سرور
+نسخه `6.0.1`، رابط فارسی RTL، Supabase Auth و اتصال Backend حفظ می‌شوند. سرور
 باید مستقل از Android روی HTTPS فعال باشد؛ Groq API key هرگز در برنامهٔ
 Android قرار نمی‌گیرد.
 

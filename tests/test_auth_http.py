@@ -66,9 +66,9 @@ class AuthHTTPTests(unittest.TestCase):
             ],
         ):
             with self._post("/chat", {"message": "یادداشت الف"}, "token-a") as response:
-                self.assertEqual(json.load(response)["reply"], "یادداشت ذخیره شد.")
+                self.assertEqual(json.load(response)["reply"], "یادداشت در حافظه SQLite محلی ذخیره شد.")
             with self._post("/chat", {"message": "یادداشت ب"}, "token-b") as response:
-                self.assertEqual(json.load(response)["reply"], "یادداشت ذخیره شد.")
+                self.assertEqual(json.load(response)["reply"], "یادداشت در حافظه SQLite محلی ذخیره شد.")
 
         with closing(engine.connect_db()) as db:
             engine.initialize_database(db)

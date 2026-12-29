@@ -15,11 +15,11 @@ class UserMemoryIsolationTests(unittest.TestCase):
     def test_notes_and_message_counts_are_scoped_to_user(self):
         self.assertEqual(
             engine.respond(self.db, "یادداشت خصوصی الف", "user-a"),
-            "یادداشت ذخیره شد.",
+            "یادداشت در حافظه SQLite محلی ذخیره شد.",
         )
         self.assertEqual(
             engine.respond(self.db, "یادداشت خصوصی ب", "user-b"),
-            "یادداشت ذخیره شد.",
+            "یادداشت در حافظه SQLite محلی ذخیره شد.",
         )
 
         self.assertIn("خصوصی الف", engine.respond(self.db, "حافظه", "user-a"))
