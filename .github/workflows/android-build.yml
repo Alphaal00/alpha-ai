@@ -43,7 +43,7 @@ jobs:
       - name: Run backend tests
         run: |
           python3 -m unittest discover -s tests -v
-          python3 -m py_compile auth_service.py engine.py server.py .github/scripts/release_preflight.py
+          python3 -m py_compile auth_service.py engine.py server.py web_search.py .github/scripts/release_preflight.py
 
       - name: Test and build Android debug APK
         working-directory: android-app
