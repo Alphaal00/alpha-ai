@@ -124,8 +124,20 @@ def _local_reply(db, message, user_id):
         )
     if any(term in clean for term in ("تو کی هستی", "اسمت چیه", "who are you")):
         return "من ALPHA AI هستم؛ هسته فعلی من مستقل و آفلاین است و پاسخ‌ها را با قواعد محلی تولید می‌کند."
+    search_prefixes = ("جستجو:", "جستجو ", "وبگردی:", "وبگردی ", "/search ")
+    for prefix in search_prefixes:
+        if clean.startswith(prefix):
+            query = message[len(prefix):].strip()
+            if not query:
+                return "برای جست‌وجو، عبارت را بعد از «جستجو:» بنویس."
+            try:
+                from web_search import search_web
+                return search_web(query)
+            except (ImportError, RuntimeError, ValueError) as error:
+                return f"جست‌وجوی اینترنت انجام نشد: {error}"
+
     if any(term in clean for term in ("اینترنت", "وب", "جستجو", "search", "internet")):
-        return "هسته فعلی برای پردازش گفتگو به اینترنت یا API مدل بیرونی متصل نمی‌شود. قابلیت جست‌وجوی وب باید به‌صورت ماژول جانبی جداگانه اضافه شود."
+        return "اتصال اینترنت برای جست‌وجوی زنده آماده است. برای استفاده بنویس: جستجو: موضوع موردنظر. هسته عصبی و حافظه همچنان محلی و مستقل می‌مانند."
     # Small from-scratch neural intent classifier for familiar variants.
     try:
         from neural_core import predict
