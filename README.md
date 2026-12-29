@@ -110,3 +110,26 @@ upload the signed AAB to internal testing. After testing, the owner promotes
 that release to production manually in Play Console. Store listing and privacy
 requirements must be completed by the owner. See
 [`android-app/SIGNING.fa.md`](android-app/SIGNING.fa.md) for setup steps.
+
+
+## Offline-first local neural core
+
+By default, `ALPHA_MODE` is `offline`. In this mode, chat uses
+`alpha_local_core.py`, a small feed-forward neural intent classifier written
+from scratch with Python's standard library. Its weights are initialized
+randomly and trained on the bundled examples; no pretrained model weights or
+external inference API are used. If `alpha_core_weights.json` is missing,
+the engine trains the bundled small model locally and saves the weights.
+
+This is a bounded intent classifier, not a general-purpose large language
+model. It can handle the included basic intents and explicitly reports when a
+message is outside its training scope. To train manually:
+
+```sh
+python train_local_core.py --epochs 700
+python -m unittest discover -s tests -p 'test_local_core.py'
+```
+
+Groq is optional and only used when `ALPHA_MODE=online` and
+`GROQ_API_KEY` is configured. The default does not require Groq or internet
+access for the local intent responses.
