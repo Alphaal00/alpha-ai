@@ -1,0 +1,26 @@
+name: ALPHA local neural core tests
+
+on:
+  push:
+    branches:
+      - alpha-core-6.1-offline-neural
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  local-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile core
+        run: python -m py_compile engine.py alpha_local_core.py train_local_core.py
+      - name: Test local neural core
+        run: python -m unittest discover -s tests -p 'test_local_core.py' -v
+      - name: Train and save weights
+        run: python train_local_core.py --epochs 700
+      - name: Verify generated weights
+        run: python -c "from alpha_local_core import LocalNeuralCore; m=LocalNeuralCore.load(); print('trained labels:', ', '.join(m.labels)); print('greeting:', m.predict('سلام'))"
