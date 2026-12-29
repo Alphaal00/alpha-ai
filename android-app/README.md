@@ -46,16 +46,15 @@ release unit tests; detects whether the restored owner keystore is JKS or
 PKCS12, validates its passwords and private-key alias with `keytool`, and
 verifies both signatures and their matching SHA-256 certificate. It checks the
 AAB archive and required bundle entries before uploading
-`alpha-ai-6.0-signed-android` for 30 days.
+`alpha-ai-6.0.1-signed-android` for 30 days.
 
-The workflow requires these exact Actions secrets:
+The workflow requires these four Actions secrets:
 
 - `ALPHA_KEYSTORE_BASE64` — base64-encoded, owner-created persistent upload
   keystore
 - `ALPHA_STORE_PASSWORD` — keystore password
 - `ALPHA_KEY_PASSWORD` — upload-key password
 - `ALPHA_KEY_ALIAS` — alias of the existing upload key
-- `API_BASE_URL` — optional override for the public HTTPS backend origin; the default production URL is compiled into the app
 
 Use the existing owner upload keystore from previous releases; never generate
 a replacement or change its passwords or alias. First inspect its actual type
@@ -65,7 +64,7 @@ release alias is a `PrivateKeyEntry`. Encode that same file locally (for
 example, `base64 -w 0 /path/to/owner-upload-keystore` on Linux) and enter the
 result directly in [GitHub Actions repository
 secrets](https://github.com/MohammadAmin00/alpha-ai/settings/secrets/actions/new).
-Add the passwords, alias, and HTTPS backend origin there as separate secrets.
+The release workflow pins the verified production HTTPS backend origin; no backend URL secret is required.
 Never add their values, the keystore, or a base64 copy of it to source,
 commits, workflow inputs, or issue comments. The workflow prints missing
 secret names only, never their values or the backend URL.
