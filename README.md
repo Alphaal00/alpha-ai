@@ -111,3 +111,21 @@ upload the signed AAB to internal testing. After testing, the owner promotes
 that release to production manually in Play Console. Store listing and privacy
 requirements must be completed by the owner. See
 [`android-app/SIGNING.fa.md`](android-app/SIGNING.fa.md) for setup steps.
+
+
+## Optional internet search (no external AI)
+
+The Python service can search the public web when the user explicitly sends
+`جستجو: عبارت موردنظر` (or `/search عبارت`). Search is implemented with
+Python's standard-library HTTP client and DuckDuckGo's public HTML results.
+Only search titles, snippets, and source URLs are returned. The search module
+does not send chat history or SQLite notes to the search provider, and it does
+not call a remote language model. Normal conversation and local memory remain
+on the local ALPHA core. If the network is unavailable, the search request
+returns a clear error and local functions remain available.
+
+Example: `جستجو: آخرین اخبار فناوری`
+
+This web-search feature is available when the Python backend is deployed with
+outbound HTTPS access. It does not imply that the on-device Android-only
+offline screen has web search while disconnected from the backend.
