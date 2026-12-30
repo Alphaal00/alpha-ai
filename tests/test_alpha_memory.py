@@ -46,6 +46,41 @@ class AlphaMemoryTests(unittest.TestCase):
         self.assertEqual(self.memory.count("u1"), 0)
         self.assertEqual(self.memory.count("u2"), 1)
 
+
+    def test_auto_learns_explicit_stable_preference(self):
+        learned = self.memory.learn_from_message(
+            "ترجیح می‌دهم پاسخ‌ها به زبان فارسی باشد", user_id="u1"
+        )
+        self.assertEqual(len(learned), 1)
+        rows = self.memory.recall("فارسی", user_id="u1")
+        self.assertEqual(rows[0]["category"], "preference")
+        self.assertIn("فارسی", rows[0]["content"])
+
+    def test_new_value_replaces_old_value_for_same_key(self):
+        self.memory.learn_from_message(
+            "ترجیح می‌دهم پاسخ‌ها به زبان فارسی باشد", user_id="u1"
+        )
+        self.memory.learn_from_message(
+            "ترجیح می‌دهم پاسخ‌ها به زبان انگلیسی باشد", user_id="u1"
+        )
+        self.assertEqual(self.memory.count("u1"), 1)
+        rows = self.memory.recall("انگلیسی", user_id="u1")
+        self.assertEqual(len(rows), 1)
+        self.assertIn("انگلیسی", rows[0]["content"])
+
+    def test_sensitive_content_is_not_learned(self):
+        learned = self.memory.learn_from_message(
+            "یادت باشه رمز عبور من secret123 است", user_id="u1"
+        )
+        self.assertEqual(learned, [])
+        self.assertEqual(self.memory.count("u1"), 0)
+
+    def test_recall_is_ranked_by_token_overlap(self):
+        self.memory.remember("پروژه ALPHA با هسته Rust", user_id="u1")
+        self.memory.remember("ترجیح پاسخ فارسی", user_id="u1")
+        rows = self.memory.recall("پروژه Rust", user_id="u1")
+        self.assertEqual(rows[0]["content"], "پروژه ALPHA با هسته Rust")
+
     def test_rejects_invalid_values(self):
         with self.assertRaises(ValueError):
             self.memory.remember(" ")
