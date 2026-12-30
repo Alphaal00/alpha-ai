@@ -57,7 +57,7 @@ android {
         targetSdk 36
         versionCode appVersionCode
         versionName "7.0.0-dev"
-        buildConfigField "String", "API_BASE_URL", "\"\u0024{apiBaseUrl.replace("\\\\", "\\\\\\\\").replace("\\"", "\\\\\"")}\\""
+        buildConfigField "String", "API_BASE_URL", "\\"${apiBaseUrl}\\""
 
         ndk {
             abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
