@@ -62,13 +62,24 @@ def build_lesson(topic: str, learner_level: str, known_points=()):
     }
 
 
+def _normalize_answer(value):
+    """Normalize common Persian/Arabic digit and letter variants."""
+    translation = str.maketrans(
+        "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩كي",
+        "01234567890123456789کی"
+    )
+    return str(value).strip().translate(translation).casefold()
+
+
 def evaluate_quiz(answers, answer_key):
-    """Score boolean/normalized answer matches and return corrective feedback."""
+    """Score normalized answers and return corrective feedback."""
+    if not isinstance(answers, (list, tuple)) or not isinstance(answer_key, (list, tuple)):
+        raise ValueError("answers and answer_key must be arrays")
     if not answer_key:
         raise ValueError("answer_key cannot be empty")
     if len(answers) != len(answer_key):
         raise ValueError("answers and answer_key must have equal length")
-    correct = sum(str(a).strip().casefold() == str(k).strip().casefold()
+    correct = sum(_normalize_answer(a) == _normalize_answer(k)
                   for a, k in zip(answers, answer_key))
     total = len(answer_key)
     score = correct / total
