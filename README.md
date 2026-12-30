@@ -1,5 +1,10 @@
 # ALPHA AI 6.0
 
+# سند مرجع معماری نهایی
+
+برای مشاهدهٔ طراحی یکپارچهٔ محصول، معماری هدف، اصول استقلال مدل، حافظه، آموزش معلم‌محور، امنیت، چندسکویی و مراحل اجرایی، به [سند طراحی نهایی ALPHA AI](docs/FINAL_PROJECT_DESIGN.fa.md) مراجعه کنید. این سند وضعیت فعلی را از قابلیت‌های هدف تفکیک می‌کند.
+
+
 A Persian-first chat application with an offline-first symbolic core and
 SQLite-backed conversation memory. The current ALPHA CORE foundation uses only
 Python's standard library and does not call Groq, OpenAI, Gemini, or another
