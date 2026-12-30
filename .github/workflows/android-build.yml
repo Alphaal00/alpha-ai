@@ -16,6 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -61,10 +66,15 @@ jobs:
             test -s "$GITHUB_WORKSPACE/android-app/app/src/main/jniLibs/$abi/libalpha_core_android.so"
           done
 
+      - name: Install backend test dependencies
+        run: |
+          python -m pip install --no-cache-dir -r requirements.txt
+          python -m pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+
       - name: Run backend tests
         run: |
-          python3 -m unittest discover -s tests -v
-          python3 -m py_compile auth_service.py engine.py server.py web_search.py .github/scripts/release_preflight.py
+          python -m unittest discover -s tests -v
+          python -m py_compile auth_service.py engine.py server.py web_search.py .github/scripts/release_preflight.py
 
       - name: Test and build Android debug APK
         working-directory: android-app
