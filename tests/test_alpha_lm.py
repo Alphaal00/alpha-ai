@@ -1,9 +1,11 @@
+import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from alpha_lm.tokenizer import AlphaBPETokenizer, BOS_ID, EOS_ID, VOCAB_SIZE, decode, encode
-from alpha_lm.train import split_corpus
+from alpha_lm.train import verify_audit
 
 
 class TokenizerTests(unittest.TestCase):
@@ -36,15 +38,45 @@ class TokenizerTests(unittest.TestCase):
         sample = "سلام مرحبا नमस्ते 你好 hello Привет 🌍 unseen 🧠"
         self.assertEqual(tokenizer.decode(tokenizer.encode(sample)), sample)
 
-    def test_corpus_split_is_ordered_and_disjoint(self):
-        training, validation = split_corpus("a" * 1000, validation_fraction=0.1)
-        self.assertEqual(training + validation, "a" * 1000)
-        self.assertEqual(len(training), 900)
-        self.assertEqual(len(validation), 100)
+    def test_training_requires_hashes_matching_audited_three_way_split(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = {}
+            outputs = {}
+            for split in ("train", "validation", "test"):
+                path = root / f"{split}.txt"
+                path.write_text(split * 100, encoding="utf-8")
+                paths[split] = path
+                outputs[split] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+            audit = root / "corpus-audit.json"
+            audit.write_text(json.dumps({
+                "format": "alpha-corpus-audit-v1", "outputs": outputs
+            }), encoding="utf-8")
+            hashes = verify_audit(
+                audit, paths["train"], paths["validation"], paths["test"]
+            )
+            self.assertIn("audit_sha256", hashes)
+            self.assertIn("test_sha256", hashes)
 
-    def test_corpus_split_rejects_invalid_fraction(self):
-        with self.assertRaises(ValueError):
-            split_corpus("some text", validation_fraction=0.5)
+    def test_training_rejects_modified_split_after_audit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = {}
+            outputs = {}
+            for split in ("train", "validation", "test"):
+                path = root / f"{split}.txt"
+                path.write_text(split * 100, encoding="utf-8")
+                paths[split] = path
+                outputs[split] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+            audit = root / "corpus-audit.json"
+            audit.write_text(json.dumps({
+                "format": "alpha-corpus-audit-v1", "outputs": outputs
+            }), encoding="utf-8")
+            paths["test"].write_text("tampered", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "test corpus hash"):
+                verify_audit(
+                    audit, paths["train"], paths["validation"], paths["test"]
+                )
 
 
 try:
