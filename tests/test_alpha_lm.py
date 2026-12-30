@@ -28,7 +28,7 @@ except ImportError:
 class TransformerTests(unittest.TestCase):
     def make_model(self):
         return ALPHALM(ModelConfig(
-            context_length=16, d_model=32, n_heads=4, n_layers=2, dropout=0.0
+            context_length=16, d_model=32, n_heads=4, n_kv_heads=2, n_layers=2, dropout=0.0
         ))
 
     def test_forward_and_next_token_loss(self):
@@ -41,7 +41,7 @@ class TransformerTests(unittest.TestCase):
 
     def test_rejects_context_overflow(self):
         model = ALPHALM(ModelConfig(
-            context_length=8, d_model=16, n_heads=2, n_layers=1
+            context_length=8, d_model=16, n_heads=2, n_kv_heads=1, n_layers=1
         ))
         tokens = torch.zeros((1, 9), dtype=torch.long)
         with self.assertRaises(ValueError):
@@ -66,7 +66,7 @@ class TransformerTests(unittest.TestCase):
     def test_checkpoint_round_trip_and_text_generation(self):
         model = self.make_model()
         payload = {
-            "format": "alpha-lm-v1",
+            "format": "alpha-lm-v2",
             "config": model.config_dict(),
             "state_dict": model.state_dict(),
             "training": {"initialization": "random", "pretrained_weights": False},
