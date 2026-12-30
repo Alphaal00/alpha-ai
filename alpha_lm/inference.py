@@ -58,6 +58,6 @@ def generate_text(model, prompt, max_new_tokens=128, temperature=0.8, top_k=40, 
         input_ids,
         max_new_tokens=max_new_tokens,
         temperature=temperature,
-        top_k=top_k,
+        top_k=top_k, top_p=top_p,
     )
     return decode(output_ids[0].tolist())
