@@ -51,8 +51,11 @@ python -m alpha_lm.train \
   --test-corpus data/alpha-corpus/test.txt \
   --corpus-audit data/alpha-corpus/corpus-audit.json \
   --output artifacts/alpha-lm-v2.pt \
-  --steps 5000
+  --steps 5000 \
+  --require-cuda
 ```
+
+برای اجرای آزمایشی کنترل‌شده از GPU، بستهٔ corpus ممیزی‌شده در GitHub Release، runner ابری NVIDIA و گزارش‌های خروجی، راهنمای فارسی `alpha_lm/GPU_TRAINING_RUNBOOK.fa.md` و workflow دستی `.github/workflows/alpha-lm-gpu-training.yml` را ببینید. این workflow فقط یک GPU pilot کوچک است، نه pretraining نهایی مدل بزرگ.
 
 اسکریپت قبل از شروع، هش هر سه split را با گزارش ممیزی تطبیق می‌دهد. tokenizer و وزن‌های مدل فقط با split آموزش fit می‌شوند؛ validation فقط برای پایش loss است و test در به‌روزرسانی وزن‌ها استفاده نمی‌شود.
 
@@ -63,8 +66,8 @@ python -m alpha_lm.train \
 ```bash
 python -m alpha_lm.evaluate_corpus \
   --checkpoint artifacts/alpha-lm-v2.pt \\
-  --test-corpus data/alpha-corpus/test.txt \\
-  --corpus-audit data/alpha-corpus/corpus-audit.json \\
+  --test-corpus data/alpha-corpus/test.txt \
+  --corpus-audit data/alpha-corpus/corpus-audit.json \
   --output reports/alpha-lm-test-evaluation.json
 ```
 
