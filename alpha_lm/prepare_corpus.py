@@ -5,6 +5,7 @@ No network access or scraping occurs. Every input is pinned by SHA-256 and
 assigned as a whole source/document to exactly one split.
 """
 import argparse
+from datetime import date
 import hashlib
 import json
 import re
@@ -44,8 +45,10 @@ def prepare(manifest_path, output_dir):
 
     for index, item in enumerate(entries, start=1):
         required = (
-            "path", "source_url", "language", "license", "attribution", "sha256", "split",
-            "rights_review_status", "rights_evidence_url",
+            "path", "source_url", "source_version", "language", "license",
+            "attribution", "sha256", "split", "rights_review_status",
+            "rights_evidence_url", "model_training_permission",
+            "commercial_use_permission", "weight_distribution_review_status",
             "privacy_review_status", "reviewer", "reviewed_at",
         )
         missing = [key for key in required if not item.get(key)]
@@ -59,11 +62,30 @@ def prepare(manifest_path, output_dir):
             raise ValueError(f"source #{index}: split must be one of {SPLITS}")
         if item["rights_review_status"] != "approved":
             raise ValueError(f"source #{index}: rights review is not approved")
+        if item["model_training_permission"] != "allowed":
+            raise ValueError(f"source #{index}: model-training permission is not approved")
+        if item["commercial_use_permission"] != "allowed":
+            raise ValueError(f"source #{index}: commercial-use permission is not approved")
+        if item["weight_distribution_review_status"] != "approved":
+            raise ValueError(f"source #{index}: model-weight distribution review is not approved")
         if item["privacy_review_status"] != "passed":
             raise ValueError(f"source #{index}: privacy review has not passed")
+        source_url = str(item["source_url"])
+        if not source_url.startswith("https://"):
+            raise ValueError(f"source #{index}: source URL must use HTTPS")
         evidence_url = str(item["rights_evidence_url"])
         if not evidence_url.startswith("https://"):
             raise ValueError(f"source #{index}: rights evidence URL must use HTTPS")
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", str(item["sha256"])):
+            raise ValueError(f"source #{index}: SHA-256 must contain exactly 64 hexadecimal characters")
+        if "PLACEHOLDER" in str(item["attribution"]).upper():
+            raise ValueError(f"source #{index}: attribution is still a placeholder")
+        if "PENDING" in str(item["reviewer"]).upper():
+            raise ValueError(f"source #{index}: reviewer is still pending")
+        try:
+            date.fromisoformat(str(item["reviewed_at"]))
+        except ValueError as exc:
+            raise ValueError(f"source #{index}: reviewed_at must be an ISO date") from exc
         license_id = str(item["license"]).upper()
         if license_id not in ALLOWED_LICENSES:
             raise ValueError(f"source #{index}: license is not allowlisted: {item['license']}")
@@ -83,11 +105,15 @@ def prepare(manifest_path, output_dir):
             raise ValueError(f"source #{index}: text is too short: {item['path']}")
         grouped[split].append(text)
         audit_sources.append({
-            "path": item["path"], "source_url": item["source_url"],
+            "path": item["path"], "source_url": source_url,
+            "source_version": item["source_version"],
             "language": language,
             "license": item["license"], "attribution": item["attribution"],
             "rights_review_status": item["rights_review_status"],
             "rights_evidence_url": evidence_url,
+            "model_training_permission": item["model_training_permission"],
+            "commercial_use_permission": item["commercial_use_permission"],
+            "weight_distribution_review_status": item["weight_distribution_review_status"],
             "privacy_review_status": item["privacy_review_status"],
             "reviewer": item["reviewer"], "reviewed_at": item["reviewed_at"],
             "sha256": actual_hash, "split": split, "characters": len(text),
