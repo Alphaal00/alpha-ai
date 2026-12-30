@@ -99,7 +99,7 @@ def evaluate_test_corpus(checkpoint_path, test_path, audit_path, output_path=Non
         destination = Path(output_path)
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(
-            json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
     return report
