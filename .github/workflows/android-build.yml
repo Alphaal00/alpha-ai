@@ -69,6 +69,20 @@ jobs:
             :app:testReleaseUnitTest \
             :app:assembleDebug
 
+      - name: Verify native Rust libraries are packaged in debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="android-app/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          entries="$(unzip -Z1 "$apk")"
+          for abi in armeabi-v7a arm64-v8a; do
+            if ! grep -Fxq "lib/$abi/libalpha_core.so" <<< "$entries"; then
+              echo "Debug APK is missing libalpha_core.so for $abi." >&2
+              exit 1
+            fi
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: alpha-ai-android-debug-ci
