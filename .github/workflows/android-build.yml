@@ -37,9 +37,7 @@ jobs:
             echo "Could not find sdkmanager under ANDROID_HOME/cmdline-tools." >&2
             exit 1
           fi
-          "$sdkmanager_path" --sdk_root="$ANDROID_HOME" \
-            "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
-            "ndk;27.2.12479018" "cmake;3.22.1"
+          "$sdkmanager_path" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
       - uses: dtolnay/rust-toolchain@stable
 
