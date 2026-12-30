@@ -14,7 +14,7 @@ import torch
 from .distillation import validate_record
 from .inference import load_model
 from .model import ALPHALM, ModelConfig
-from .tokenizer import BOS_ID, EOS_ID
+from .tokenizer import AlphaBPETokenizer, BOS_ID, EOS_ID
 
 
 def read_clean_dataset(path):
@@ -35,7 +35,7 @@ def read_clean_dataset(path):
     return samples
 
 
-def encode_supervised_chunks(record, context_length):
+def encode_supervised_chunks(record, context_length, tokenizer=None):
     """Split long byte-token examples into disjoint context windows.
 
     Loss is masked for prompt tokens and retained only for response bytes and
@@ -68,9 +68,9 @@ def encode_supervised_chunks(record, context_length):
     return chunks
 
 
-def encode_supervised_sample(record, context_length):
+def encode_supervised_sample(record, context_length, tokenizer=None):
     """Encode a short example that fits in one context window."""
-    chunks = encode_supervised_chunks(record, context_length)
+    chunks = encode_supervised_chunks(record, context_length, tokenizer)
     if len(chunks) != 1:
         raise ValueError("example requires multiple context windows")
     return chunks[0]
@@ -134,7 +134,7 @@ def train(args):
             raise ValueError(
                 "--context-length must match the supplied ALPHA checkpoint"
             )
-        initialization = "alpha-checkpoint"
+        tokenizer = getattr(model, "tokenizer", None)\n        initialization = "alpha-checkpoint"
     else:
         device = (
             "cuda" if torch.cuda.is_available() and args.device == "auto"
@@ -150,7 +150,7 @@ def train(args):
     encoded_training = [
         chunk
         for row in training_rows
-        for chunk in encode_supervised_chunks(row, config.context_length)
+        for chunk in encode_supervised_chunks(row, config.context_length, tokenizer)
     ]
     encoded_validation = [
         chunk
@@ -203,7 +203,7 @@ def train(args):
             "validation_examples": len(validation_rows),
             "train_windows": len(encoded_training),
             "validation_windows": len(encoded_validation),
-            "tokenizer": "utf8-byte-v1",
+            "tokenizer": "alpha-bpe-v1" if tokenizer is not None else "utf8-byte-v1",
         },
     }
     temporary = output.with_suffix(output.suffix + ".tmp")
@@ -229,7 +229,7 @@ def main():
     parser.add_argument("--kv-heads", type=int, default=2)
     parser.add_argument("--layers", type=int, default=6)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
-    parser.add_argument("--seed", type=int, default=2027)
+    parser.add_argument("--seed", type=int, default=2027)\n    parser.add_argument("--vocab-size", type=int, default=2048)
     parser.add_argument("--log-every", type=int, default=100)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     args = parser.parse_args()
