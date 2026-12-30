@@ -137,6 +137,8 @@
       border-top: 1px solid #26324b;
       background: #101625;
     }
+    .location-toggle { flex-basis: 100%; display: flex; align-items: center; gap: 8px; color: #aebbd0; font-size: 12px; cursor: pointer; }
+    .location-toggle input { flex: 0 0 auto; width: 17px; height: 17px; accent-color: #3979dc; }
     input {
       flex: 1;
       min-width: 0;
@@ -221,6 +223,7 @@
       <div class="bubble bot welcome">سلام! من ALPHA AI 6.0 هستم. چطور می‌توانم کمکتان کنم؟</div>
     </section>
     <form id="chat-form">
+      <label class="location-toggle"><input id="share-location" type="checkbox">اشتراک‌گذاری موقعیت فعلی فقط برای این پیام</label>
       <input id="message" name="message" type="text" maxlength="10000"
         placeholder="پیامتان را بنویسید..." autocomplete="off" aria-label="پیام شما" required>
       <button id="send" type="submit" aria-label="ارسال پیام">➤</button>
