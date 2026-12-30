@@ -29,8 +29,11 @@ class ModelConfig:
     norm_eps: float = 1e-6
 
     def validate(self):
-        if self.vocab_size != VOCAB_SIZE:
-            raise ValueError("byte tokenizer requires vocab_size=258")
+        if self.vocab_size < BASE_VOCAB_SIZE:
+            raise ValueError(
+                f"vocab_size must be at least {BASE_VOCAB_SIZE} "
+                "for the ALPHA byte-fallback tokenizer"
+            )
         if self.context_length < 8:
             raise ValueError("context_length must be at least 8")
         if self.d_model < 8 or self.n_heads < 1 or self.d_model % self.n_heads:
@@ -137,7 +140,7 @@ class TransformerBlock(nn.Module):
 
 
 class ALPHALM(nn.Module):
-    """Autoregressive ALPHA-native model predicting the next UTF-8 byte."""
+    """Autoregressive ALPHA-native model predicting the next token."""
 
     def __init__(self, config=None):
         super().__init__()
@@ -151,7 +154,6 @@ class ALPHALM(nn.Module):
         self.output = nn.Linear(self.config.d_model, self.config.vocab_size, bias=False)
         self.output.weight = self.token_embedding.weight
         self.apply(self._initialize)
-        # Re-establish unit RMSNorm scales after generic module initialization.
         for module in self.modules():
             if isinstance(module, RMSNorm):
                 nn.init.ones_(module.weight)
@@ -208,8 +210,9 @@ class ALPHALM(nn.Module):
                     scores = scores.masked_fill(scores < threshold, -float("inf"))
                 if top_p < 1.0:
                     sorted_scores, sorted_indices = torch.sort(scores, descending=True)
-                    cumulative = torch.softmax(sorted_scores, dim=-1).cumsum(dim=-1)
-                    remove = cumulative - torch.softmax(sorted_scores, dim=-1) >= top_p
+                    sorted_probs = torch.softmax(sorted_scores, dim=-1)
+                    cumulative = sorted_probs.cumsum(dim=-1)
+                    remove = cumulative - sorted_probs >= top_p
                     sorted_scores = sorted_scores.masked_fill(remove, -float("inf"))
                     filtered = torch.full_like(scores, -float("inf"))
                     scores = filtered.scatter(1, sorted_indices, sorted_scores)
