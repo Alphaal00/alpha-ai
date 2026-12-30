@@ -280,7 +280,7 @@
     const chatForm = document.querySelector("#chat-form");
     const messageInput = document.querySelector("#message");
     const sendButton = document.querySelector("#send");
-    const messages = document.querySelector("#messages");
+    const messages = document.querySelector("#messages");\n    const shareLocationInput = document.querySelector("#share-location");
     let session = null;
 
     class ApiError extends Error {
@@ -553,10 +553,28 @@
       sendButton.disabled = true;
       const waiting = addMessage("در حال فکر کردن…", "bot");
       try {
-        const data = await authenticatedRequest("/chat", {
-          body: { message }
-        });
+        const body = { message };
+        if (shareLocationInput.checked) {
+          if (!("geolocation" in navigator)) {
+            throw new ApiError(400, "gps_unavailable", "این مرورگر به GPS دسترسی ندارد.");
+          }
+          const position = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true, maximumAge: 0, timeout: 12000
+            });
+          }).catch(error => {
+            throw new ApiError(400, "gps_permission", "دریافت موقعیت انجام نشد؛ اجازه GPS و اتصال دستگاه را بررسی کنید.");
+          });
+          body.location_consent = true;
+          body.location = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy_m: position.coords.accuracy
+          };
+        }
+        const data = await authenticatedRequest("/chat", { body });
         waiting.textContent = data.reply;
+        shareLocationInput.checked = false;
       } catch (error) {
         waiting.classList.add("error");
         waiting.textContent = t(friendlyError(error));
