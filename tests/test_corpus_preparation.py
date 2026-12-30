@@ -22,6 +22,7 @@ class CorpusPreparationTests(unittest.TestCase):
             "rights_evidence_url": "https://example.test/license",
             "model_training_permission": "allowed",
             "commercial_use_permission": "allowed",
+            "corpus_redistribution_permission": "allowed",
             "weight_distribution_review_status": "approved",
             "privacy_review_status": "passed",
             "reviewer": "test-reviewer",
@@ -94,6 +95,7 @@ class CorpusPreparationTests(unittest.TestCase):
                     "rights_evidence_url": "https://example.test/license",
                     "model_training_permission": "allowed",
                     "commercial_use_permission": "allowed",
+                    "corpus_redistribution_permission": "allowed",
                     "weight_distribution_review_status": "approved",
                     "privacy_review_status": "passed",
                     "reviewer": "test-reviewer",
@@ -167,6 +169,20 @@ class CorpusPreparationTests(unittest.TestCase):
             manifest_path = root / "manifest.json"
             manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "commercial-use permission"):
+                prepare(manifest_path, root / "out")
+
+    def test_rejects_corpus_without_redistribution_permission(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            entries[0]["corpus_redistribution_permission"] = "not-allowed"
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "corpus redistribution permission"):
                 prepare(manifest_path, root / "out")
 
     def test_rejects_unreviewed_model_weight_distribution(self):
