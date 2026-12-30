@@ -180,5 +180,69 @@ class TransformerTests(unittest.TestCase):
         self.assertEqual(result[0, :8].tolist(), prompt[0].tolist())
 
 
+@unittest.skipUnless(HAS_TORCH, "PyTorch is required for held-out evaluation tests")
+class HeldOutEvaluationTests(unittest.TestCase):
+    def test_audited_test_split_evaluation_reports_metrics_without_training(self):
+        import hashlib
+        from alpha_lm.evaluate_corpus import evaluate_test_corpus
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            test_path = root / "test.txt"
+            test_text = ("سلام آلفا hello world. " * 80)
+            test_path.write_text(test_text, encoding="utf-8")
+            tokenizer = AlphaBPETokenizer.train([test_text], vocab_size=300)
+            model = ALPHALM(ModelConfig(
+                vocab_size=tokenizer.vocab_size, context_length=16,
+                d_model=32, n_heads=4, n_kv_heads=2, n_layers=1,
+            ))
+            checkpoint = root / "model.pt"
+            torch.save({
+                "format": "alpha-lm-v2",
+                "config": model.config_dict(),
+                "state_dict": model.state_dict(),
+                "tokenizer": tokenizer.to_dict(),
+                "training": {"steps": 1, "test_split_used_for_training": False},
+            }, checkpoint)
+            audit_path = root / "corpus-audit.json"
+            audit_path.write_text(json.dumps({
+                "format": "alpha-corpus-audit-v1",
+                "outputs": {"test": {
+                    "sha256": hashlib.sha256(test_path.read_bytes()).hexdigest()
+                }},
+                "sources": [{"split": "test", "language": "fa"}],
+            }), encoding="utf-8")
+            report = evaluate_test_corpus(
+                checkpoint, test_path, audit_path, device="cpu"
+            )
+            self.assertEqual(report["evaluation_split"], "test")
+            self.assertFalse(report["gradient_updates_performed"])
+            self.assertGreater(report["test_tokens"], 0)
+            self.assertTrue(torch.isfinite(torch.tensor(report["next_token_loss"])).item())
+            self.assertEqual(report["test_source_languages"], ["fa"])
+
+    def test_held_out_evaluation_rejects_modified_test_corpus(self):
+        import hashlib
+        from alpha_lm.evaluate_corpus import evaluate_test_corpus
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            test_path = root / "test.txt"
+            test_path.write_text("original held out text", encoding="utf-8")
+            audit_path = root / "corpus-audit.json"
+            audit_path.write_text(json.dumps({
+                "format": "alpha-corpus-audit-v1",
+                "outputs": {"test": {
+                    "sha256": hashlib.sha256(test_path.read_bytes()).hexdigest()
+                }},
+            }), encoding="utf-8")
+            test_path.write_text("modified held out text", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "test corpus hash"):
+                evaluate_test_corpus(
+                    root / "missing-checkpoint.pt", test_path, audit_path,
+                    device="cpu",
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
