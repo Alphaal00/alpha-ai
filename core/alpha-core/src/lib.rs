@@ -7,6 +7,8 @@
 pub const CORE_VERSION: &str = "7.0.0";
 pub const MAX_INPUT_BYTES: usize = 1_048_576;
 
+pub mod neural;
+
 /// Intents currently recognized by the offline baseline engine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Intent {
@@ -93,6 +95,17 @@ pub fn classify_intent(input: &str) -> Intent {
         || matches!(clean.as_str(), "who are you" | "what is your name")
     {
         return Intent::Identity;
+    }
+
+    let learned = neural::predict(&clean);
+    if learned.confidence >= 0.62 {
+        return match learned.intent {
+            neural::LearnedIntent::Greeting => Intent::Greeting,
+            neural::LearnedIntent::Thanks => Intent::Thanks,
+            neural::LearnedIntent::Identity => Intent::Identity,
+            neural::LearnedIntent::Help => Intent::Help,
+            neural::LearnedIntent::Wellbeing => Intent::Wellbeing,
+        };
     }
 
     Intent::Unknown
