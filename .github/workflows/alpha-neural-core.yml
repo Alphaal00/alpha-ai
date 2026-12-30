@@ -1,21 +1,21 @@
-name: ALPHA neural core validation
+name: ALPHA online core validation
 on:
   push:
-    branches: [alpha-core-offline-foundation]
+    branches: [feature/alpha-vip-online-clean]
   pull_request:
     branches: [main]
 permissions:
   contents: read
 
 jobs:
-  train-and-test:
+  online-core-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Train from random initialization
-        run: python train_alpha.py
-      - name: Run neural core tests
+      - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Check Python syntax
+        run: python -m py_compile engine.py cloud_memory.py auth_service.py server.py alpha_lm/*.py
