@@ -116,6 +116,36 @@ class TransformerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             generate_text(model, "  ", max_new_tokens=1)
 
+    def test_incremental_kv_cache_matches_full_causal_forward(self):
+        model = self.make_model().eval()
+        tokens = torch.randint(0, VOCAB_SIZE, (2, 12))
+        with torch.no_grad():
+            full_logits, _ = model(tokens)
+            prefix_logits, _, cache = model(tokens[:, :-1], use_cache=True)
+            next_logits, _, next_cache = model(
+                tokens[:, -1:], past_key_values=cache, use_cache=True
+            )
+        torch.testing.assert_close(next_logits[:, -1], full_logits[:, -1], rtol=1e-4, atol=1e-5)
+        self.assertEqual(len(next_cache), len(model.blocks))
+        self.assertEqual(next_cache[0][0].size(-2), tokens.size(1))
+
+    def test_cached_decode_rejects_multiple_new_tokens(self):
+        model = self.make_model().eval()
+        tokens = torch.randint(0, VOCAB_SIZE, (1, 5))
+        with torch.no_grad():
+            _, _, cache = model(tokens, use_cache=True)
+            with self.assertRaises(ValueError):
+                model(tokens[:, :2], past_key_values=cache, use_cache=True)
+
+    def test_generation_with_kv_cache_crosses_context_window(self):
+        model = ALPHALM(ModelConfig(
+            context_length=8, d_model=16, n_heads=2, n_kv_heads=1, n_layers=1
+        )).eval()
+        prompt = torch.tensor([[BOS_ID, 65, 66, 67, 68, 69, 70, 71]])
+        result = model.generate(prompt, max_new_tokens=4, temperature=1.0, top_k=5)
+        self.assertEqual(tuple(result.shape), (1, 12))
+        self.assertEqual(result[0, :8].tolist(), prompt[0].tolist())
+
 
 if __name__ == "__main__":
     unittest.main()
