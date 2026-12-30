@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0",
+  "project": "ALPHA AI 7.1 VIP",
+  "corpus_status": "not_downloaded_not_approved",
+  "created_at": "2026-12-30",
+  "policy": {
+    "require_exact_release": true,
+    "require_license_evidence": true,
+    "require_source_provenance": true,
+    "require_checksum": true,
+    "exclude_unclear_rights": true,
+    "keep_test_split_disjoint": true
+  },
+  "sources": [
+    {
+      "source_id": "wikimedia-wikipedia-dumps",
+      "url": "https://dumps.wikimedia.org/",
+      "license_claim": "GFDL and CC BY-SA 3.0 are stated for original text; verify current terms and each edition",
+      "license_url": "https://dumps.wikimedia.org/legal.html",
+      "release": null,
+      "languages": [],
+      "downloaded_at": null,
+      "checksum": null,
+      "attribution_plan": null,
+      "share_alike_review": "required",
+      "status": "candidate_legal_review_required"
+    },
+    {
+      "source_id": "opus-wikimedia",
+      "url": "https://opus.nlpl.eu/datasets/wikimedia",
+      "license_claim": "CC-BY-SA 4.0 as listed by OPUS",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "release": null,
+      "languages": [],
+      "downloaded_at": null,
+      "checksum": null,
+      "attribution_plan": null,
+      "share_alike_review": "required",
+      "status": "candidate_legal_review_required"
+    },
+    {
+      "source_id": "mozilla-common-voice",
+      "url": "https://commonvoice.mozilla.org/datasets",
+      "license_claim": "Language datasets documented as CC0-1.0; verify exact release, locale, and any domain-specific license",
+      "license_url": "https://common-voice.github.io/common-voice-docs/en/datasets/data-rights/",
+      "release": null,
+      "languages": [],
+      "downloaded_at": null,
+      "checksum": null,
+      "attribution_plan": "record source and release even when not legally required",
+      "share_alike_review": "not_applicable_if_exact_files_are_CC0",
+      "status": "candidate_access_and_version_review_required"
+    }
+  ],
+  "splits": {
+    "train": null,
+    "validation": null,
+    "test": null,
+    "split_method": "document_or_source_level",
+    "hashes": null
+  },
+  "training": {
+    "started": false,
+    "checkpoint": null,
+    "code_commit": null,
+    "config_hash": null,
+    "dataset_manifest_hash": null
+  }
+}
