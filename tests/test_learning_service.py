@@ -59,6 +59,27 @@ class LearningServiceTests(unittest.TestCase):
         learning_service.assess("user-1", "math-basics-fa-01", ["۵", "۸", "۸"])
         self.assertIsNone(learning_service.get_progress("user-2", "ریاضی پایه"))
 
+    def test_review_completion_uses_server_assessment(self):
+        review_store = learning_service.SpacedReviewStore(self.db)
+        with patch.object(learning_service, "_review_store", return_value=review_store):
+            result = learning_service.complete_review(
+                "user-1", "math-basics-fa-01", 0.9, now=1000
+            )
+            self.assertEqual(result["review"]["interval_days"], 1)
+            due = learning_service.next_review("user-1", now=1000 + 86400)
+            self.assertTrue(due["due"])
+            self.assertEqual(due["quiz"]["quiz_id"], "math-basics-fa-01")
+
+    def test_review_schedule_is_user_isolated(self):
+        review_store = learning_service.SpacedReviewStore(self.db)
+        with patch.object(learning_service, "_review_store", return_value=review_store):
+            learning_service.complete_review(
+                "user-1", "math-basics-fa-01", 0.3, now=1000
+            )
+            self.assertFalse(learning_service.next_review(
+                "user-2", now=1000 + 86400
+            )["due"])
+
     def test_invalid_quiz_rejected(self):
         with self.assertRaises(ValueError):
             learning_service.assess("user-1", "unknown", [])
