@@ -259,6 +259,12 @@ jobs:
             exit 1
           fi
           entries="$(unzip -Z1 "$aab")"
+          for abi in armeabi-v7a arm64-v8a; do
+            if ! grep -Fxq "base/lib/$abi/libalpha_core.so" <<< "$entries"; then
+              echo "AAB is missing libalpha_core.so for $abi." >&2
+              exit 1
+            fi
+          done
           for required_entry in BundleConfig.pb base/manifest/AndroidManifest.xml; do
             if ! grep -Fxq "$required_entry" <<< "$entries"; then
               echo "AAB is missing required entry: $required_entry." >&2
