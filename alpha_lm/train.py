@@ -21,6 +21,16 @@ def read_corpus(path):
     return text
 
 
+def split_corpus(text, validation_fraction=0.05):
+    """Split raw text before tokenizer training to prevent validation leakage."""
+    if not 0.0 < validation_fraction < 0.5:
+        raise ValueError("validation_fraction must be between 0 and 0.5")
+    split_at = int(len(text) * (1.0 - validation_fraction))
+    if split_at < 1 or len(text) - split_at < 1:
+        raise ValueError("corpus is too small for a train/validation split")
+    return text[:split_at], text[split_at:]
+
+
 def make_stream(text, tokenizer):
     return torch.tensor(tokenizer.encode(text), dtype=torch.long)
 
@@ -56,16 +66,25 @@ def main():
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     text = read_corpus(args.corpus)
+    train_text, validation_text = split_corpus(text)
+    # Learn vocabulary merges from training text only. Validation text is never
+    # used to fit tokenizer statistics or model parameters.
     tokenizer = AlphaBPETokenizer.train(
-        [text], vocab_size=args.vocab_size,
+        [train_text], vocab_size=args.vocab_size,
         min_frequency=args.min_token_frequency,
     )
-    stream = make_stream(text, tokenizer)
-    split = max(args.context_length + 2, int(stream.numel() * 0.95))
-    split = min(split, stream.numel() - args.context_length - 1)
-    train_stream, validation_stream = stream[:split], stream[split:]
+    train_stream = make_stream(train_text, tokenizer)
+    validation_stream = make_stream(validation_text, tokenizer)
+    if train_stream.numel() <= args.context_length + 1:
+        raise ValueError(
+            "training section is too short after tokenization; provide more corpus text "
+            "or reduce --context-length"
+        )
     if validation_stream.numel() <= args.context_length + 1:
-        raise ValueError("corpus needs enough text for a held-out validation section")
+        raise ValueError(
+            "held-out validation section is too short after tokenization; "
+            "provide more corpus text or reduce --context-length"
+        )
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     config = ModelConfig(
