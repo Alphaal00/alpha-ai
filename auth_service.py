@@ -10,6 +10,7 @@ import urllib.parse
 import urllib.request
 
 import engine
+from cloud_rate_limit import CloudRateLimiter, CloudRateLimitError
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PASSWORD_RULES = (
@@ -130,18 +131,8 @@ def validate_password(password):
 
 
 def initialize_auth_schema(db):
-    db.execute(
-        """
-        CREATE TABLE IF NOT EXISTS auth_rate_limits (
-            fingerprint TEXT NOT NULL,
-            action TEXT NOT NULL,
-            window_start INTEGER NOT NULL,
-            attempts INTEGER NOT NULL,
-            PRIMARY KEY (fingerprint, action)
-        )
-        """
-    )
-    db.commit()
+    """Authentication rate limits are stored in Supabase, not local SQLite."""
+    return None
 
 
 def _fingerprint(kind, action, value):
@@ -149,38 +140,23 @@ def _fingerprint(kind, action, value):
 
 
 def check_rate_limit(db, action, email, client_ip):
-    """Count an auth attempt against both its source address and email."""
-    initialize_auth_schema(db)
+    """Atomically count auth attempts in managed Supabase storage."""
     now = int(time.time())
     window_start = now - now % RATE_WINDOW_SECONDS
-    email_key = _fingerprint("email", action, email)
-    ip_key = _fingerprint("ip", action, client_ip or "unknown")
-    buckets = ((ip_key, RATE_IP_MAX), (email_key, RATE_ACCOUNT_MAX))
-    with db:
+    buckets = (
+        (_fingerprint("ip", action, client_ip or "unknown"), RATE_IP_MAX),
+        (_fingerprint("email", action, email), RATE_ACCOUNT_MAX),
+    )
+    try:
+        limiter = CloudRateLimiter()
         for fingerprint, maximum in buckets:
-            row = db.execute(
-                "SELECT window_start, attempts FROM auth_rate_limits "
-                "WHERE fingerprint = ? AND action = ?",
-                (fingerprint, action),
-            ).fetchone()
-            attempts = row[1] if row and row[0] == window_start else 0
-            if attempts >= maximum:
+            if not limiter.check(fingerprint, action, window_start, maximum):
                 return False
-        for fingerprint, _ in buckets:
-            db.execute(
-                """
-                INSERT INTO auth_rate_limits (fingerprint, action, window_start, attempts)
-                VALUES (?, ?, ?, 1)
-                ON CONFLICT(fingerprint, action) DO UPDATE SET
-                    attempts = CASE
-                        WHEN auth_rate_limits.window_start = excluded.window_start
-                        THEN auth_rate_limits.attempts + 1
-                        ELSE 1
-                    END,
-                    window_start = excluded.window_start
-                """,
-                (fingerprint, action, window_start),
-            )
+    except CloudRateLimitError as error:
+        raise AuthError(
+            503, "Cloud authentication protection is unavailable.",
+            "auth_rate_limit_unavailable"
+        ) from error
     return True
 
 
