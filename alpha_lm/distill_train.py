@@ -36,7 +36,7 @@ def read_clean_dataset(path):
 
 
 def encode_supervised_chunks(record, context_length):
-    """Split long byte-token examples into overlapping windows.
+    """Split long byte-token examples into disjoint context windows.
 
     Loss is masked for prompt tokens and retained only for response bytes and
     EOS. Overlapping windows avoid discarding normal-length Persian answers
@@ -48,10 +48,9 @@ def encode_supervised_chunks(record, context_length):
     response_ids = list(record["response"].encode("utf-8")) + [EOS_ID]
     full = prompt_ids + response_ids
     response_start = len(prompt_ids)
-    stride = max(1, context_length // 2)
     chunks = []
 
-    for offset in range(0, len(full) - 1, stride):
+    for offset in range(0, len(full) - 1, context_length):
         window = full[offset:offset + context_length + 1]
         if len(window) < 2:
             continue
@@ -63,8 +62,6 @@ def encode_supervised_chunks(record, context_length):
                 targets[index] = -100
         if any(token != -100 for token in targets):
             chunks.append({"input_ids": input_ids, "targets": targets})
-        if offset + context_length >= len(full) - 1:
-            break
 
     if not chunks:
         raise ValueError("example has no response tokens to train on")
