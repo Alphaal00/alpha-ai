@@ -49,7 +49,7 @@ class CloudMemory:
     def history(self, user_id, limit=12):
         query = urllib.parse.urlencode({
             "user_id": "eq." + user_id, "select": "role,content,created_at",
-            "order": "created_at.desc", "limit": str(max(1, min(int(limit), 50))),
+            "order": "id.desc", "limit": str(max(1, min(int(limit), 50))),
         })
         return list(reversed(self._request("GET", "alpha_chat_messages", query=query)))
 
