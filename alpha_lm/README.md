@@ -9,7 +9,7 @@ autoregressive next-token objective.
 ## Independence and scope
 
 - Parameters are initialized randomly; no third-party pretrained weights are loaded.
-- The tokenizer is a deterministic UTF-8 byte tokenizer (258 token IDs); this is a temporary low-efficiency choice for Persian and is not the final scalable tokenizer.
+- The tokenizer is ALPHA's corpus-trained byte-fallback BPE (`alpha-bpe-v1`). It learns merges from the supplied UTF-8 corpus, while retaining byte fallback so unseen Persian or mixed-language text can still be encoded losslessly. Its vocabulary is stored inside each checkpoint and must travel with the matching model weights.
 - External teacher/judge calls are optional data-preparation and evaluation tools only.
 - The ALPHA inference path does not call an external AI API or hosted provider.
 - The model is a foundation implementation, not a trained or validated frontier model.
@@ -166,3 +166,19 @@ print(answer)
 The loader validates the checkpoint format and uses PyTorch's
 weights_only=True loading mode. The tokenizer is byte-level and inefficient
 for Persian; this is a known limitation to address before scaling training.
+
+
+## Alpha BPE training
+
+The pretraining command learns the tokenizer from the same lawful, owner-provided
+corpus before initializing the model vocabulary. Example:
+
+```bash
+python -m alpha_lm.train --corpus data/alpha_fa.txt --output artifacts/alpha-lm.pt --vocab-size 2048
+```
+
+The checkpoint stores both the randomly initialized-then-trained ALPHA weights
+and the exact BPE merge table. Inference loads that tokenizer from the checkpoint;
+do not substitute a different tokenizer. The BPE implementation is a compact
+first version and should be benchmarked on a large, diverse Persian corpus before
+claiming production-grade tokenization quality.
