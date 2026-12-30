@@ -47,8 +47,8 @@ create or replace function public.alpha_check_auth_rate_limit(
   p_max_attempts integer
 ) returns boolean
 language plpgsql
-security definer
-set search_path = public
+security invoker
+set search_path = ''
 as $$
 declare
   allowed boolean := false;
