@@ -55,7 +55,7 @@ android {
         minSdk 23
         targetSdk 36
         versionCode appVersionCode
-        versionName "6.0.1"
+        versionName "6.0.2"
         buildConfigField "String", "API_BASE_URL", "\"${apiBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\""
     }
 
