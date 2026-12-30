@@ -24,7 +24,7 @@ def extract_bundle(archive_path, destination, max_uncompressed_bytes=DEFAULT_MAX
     with zipfile.ZipFile(archive_path) as bundle:
         for info in bundle.infolist():
             name = info.filename
-            if "\\\\" in name:
+            if "\\" in name:
                 raise ValueError("archive paths must use POSIX separators")
             member = PurePosixPath(name)
             if member.is_absolute() or not member.parts or any(
