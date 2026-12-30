@@ -142,7 +142,7 @@ def train(args):
         )
         config = ModelConfig(
             context_length=args.context_length, d_model=args.d_model,
-            n_heads=args.heads, n_layers=args.layers,
+            n_heads=args.heads, n_kv_heads=args.kv_heads, n_layers=args.layers,
         )
         model = ALPHALM(config).to(device)
         initialization = "random"
@@ -188,7 +188,7 @@ def train(args):
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     checkpoint = {
-        "format": "alpha-lm-v1",
+        "format": "alpha-lm-v2",
         "config": model.config_dict(),
         "state_dict": model.state_dict(),
         "training": {
@@ -223,10 +223,10 @@ def main():
     parser.add_argument("--init-checkpoint", default="")
     parser.add_argument("--steps", type=int, default=1000)
     parser.add_argument("--batch-size", type=int, default=8)
-    parser.add_argument("--context-length", type=int, default=256)
-    parser.add_argument("--d-model", type=int, default=128)
-    parser.add_argument("--heads", type=int, default=4)
-    parser.add_argument("--layers", type=int, default=4)
+    parser.add_argument("--context-length", type=int, default=512)
+    parser.add_argument("--d-model", type=int, default=256)
+    parser.add_argument("--heads", type=int, default=8)\n    parser.add_argument("--kv-heads", type=int, default=2)
+    parser.add_argument("--layers", type=int, default=6)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--seed", type=int, default=2027)
     parser.add_argument("--log-every", type=int, default=100)
