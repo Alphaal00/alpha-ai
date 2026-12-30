@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "project": "ALPHA AI",
+  "purpose": "Training and evaluating a shared multilingual language model",
+  "status": "dataset collection required; no production multilingual corpus is bundled",
+  "target_coverage": {
+    "languages": "all documented living, historical where licensed, regional and low-resource languages",
+    "scripts": ["Latin", "Arabic", "Hebrew", "Cyrillic", "Devanagari", "Han", "Kana", "Hangul", "Georgian", "Tamil", "Bengali", "and others"],
+    "directions": ["LTR", "RTL", "mixed-direction"],
+    "capabilities": ["understanding", "generation", "translation", "conversation", "dialect robustness"]
+  },
+  "required_record_fields": [
+    "dataset_id",
+    "language_name",
+    "bcp47_code",
+    "dialect_or_region",
+    "source_name",
+    "source_url",
+    "license",
+    "license_evidence",
+    "collection_date",
+    "content_type",
+    "quality_review_status",
+    "personal_data_review_status",
+    "train_validation_test_split"
+  ],
+  "acceptance_rules": [
+    "Do not ingest data unless its license and permitted uses are verified.",
+    "Record provenance and license evidence for every dataset.",
+    "Exclude secrets, credentials, and unlawfully collected personal data.",
+    "Deduplicate near-identical records before splitting.",
+    "Keep train, validation, and test partitions isolated to prevent leakage.",
+    "Measure language and dialect balance; do not infer coverage from tokenizer support alone.",
+    "Use native-speaker review for language quality where feasible.",
+    "Keep a documented opt-out and data-removal process where required by license or law."
+  ],
+  "datasets": []
+}
