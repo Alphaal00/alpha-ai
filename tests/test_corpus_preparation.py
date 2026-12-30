@@ -8,12 +8,13 @@ from alpha_lm.prepare_corpus import prepare
 
 
 class CorpusPreparationTests(unittest.TestCase):
-    def _source(self, root, name, split, text):
+    def _source(self, root, name, split, text, language="fa"):
         path = root / name
         path.write_text(text, encoding="utf-8")
         return {
             "path": name,
             "source_url": f"https://example.test/{name}",
+            "language": language,
             "license": "CC0-1.0",
             "attribution": "Public domain test fixture",
             "rights_review_status": "approved",
@@ -25,14 +26,14 @@ class CorpusPreparationTests(unittest.TestCase):
             "split": split,
         }
 
-    def test_builds_source_disjoint_splits_and_audit(self):
+    def test_builds_source_disjoint_splits_and_language_audit(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             manifest = {
                 "sources": [
-                    self._source(root, "train.txt", "train", "الف " * 80),
-                    self._source(root, "validation.txt", "validation", "ب " * 80),
-                    self._source(root, "test.txt", "test", "ج " * 80),
+                    self._source(root, "train.txt", "train", "الف " * 80, "fa"),
+                    self._source(root, "validation.txt", "validation", "English " * 80, "en"),
+                    self._source(root, "test.txt", "test", "ج " * 80, "fa"),
                 ]
             }
             manifest_path = root / "manifest.json"
@@ -43,6 +44,20 @@ class CorpusPreparationTests(unittest.TestCase):
             self.assertTrue((output / "corpus-audit.json").is_file())
             self.assertIn("الف", (output / "train.txt").read_text(encoding="utf-8"))
             self.assertNotIn("ب", (output / "train.txt").read_text(encoding="utf-8"))
+            self.assertEqual([item["language"] for item in report["sources"]], ["fa", "en", "fa"])
+
+    def test_rejects_invalid_language_tag(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120, "Persian"),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid language tag"):
+                prepare(manifest_path, root / "out")
 
     def test_rejects_hash_mismatch(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -67,6 +82,7 @@ class CorpusPreparationTests(unittest.TestCase):
                 entry = {
                     "path": "../" + outside.name,
                     "source_url": "https://example.test/outside",
+                    "language": "fa",
                     "license": "CC0-1.0",
                     "attribution": "test",
                     "rights_review_status": "approved",
