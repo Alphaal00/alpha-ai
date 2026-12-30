@@ -5,7 +5,7 @@ SQLite-backed conversation memory. The current ALPHA CORE foundation uses only
 Python's standard library and does not call Groq, OpenAI, Gemini, or another
 remote language-model API.
 
-**Capability boundary:** the Python service core remains deterministic and rule-based. The native Android offline core now also includes a small five-intent neural classifier (greeting, thanks, identity, help, wellbeing), trained on-device from random initialization with 33 original examples and 450 SGD epochs. Its learned weights are stored locally in SQLite. This is a narrow intent classifier, not a general-purpose conversational language model; broad language generation still requires substantially more original licensed data, a larger model, held-out evaluation, and deployment work. No pretrained weights are used.
+**Capability boundary:** the Python service core remains deterministic and rule-based. The Python offline core now includes an upgraded five-intent neural classifier (greeting, thanks, identity, help, wellbeing), trained from random initialization with a one-hidden-layer tanh MLP, word and character n-gram features, and a deterministic held-out evaluation split. The model weights are saved as a local JSON artifact; the existing Android offline classifier remains a separate implementation and is not yet upgraded by this change. This is still a narrow intent classifier, not a general-purpose conversational language model. Broad language generation requires a much larger original licensed corpus, a larger model, rigorous held-out evaluation, and deployment work. No pretrained weights are used.
 
 ## Run
 
