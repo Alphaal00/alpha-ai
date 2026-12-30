@@ -131,7 +131,7 @@ def _local_reply(db, message, user_id):
             if not query:
                 return "برای جست‌وجو، عبارت را بعد از «جستجو:» بنویس."
             try:
-                from web_search import search_web
+                from online_layer import search_web
                 return search_web(query)
             except (ImportError, RuntimeError, ValueError) as error:
                 return f"جست‌وجوی اینترنت انجام نشد: {error}"
