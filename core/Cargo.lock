@@ -19,3 +19,10 @@ version = "7.0.0"
 dependencies = [
  "alpha-core",
 ]
+
+[[package]]
+name = "alpha-core-desktop-ffi"
+version = "7.0.0"
+dependencies = [
+ "alpha-core",
+]
