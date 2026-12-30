@@ -1,11 +1,7 @@
-"""Train ALPHA-LM from random initialization on an owner-provided text corpus.
+"""Train ALPHA-LM from random initialization on a lawful owner-provided corpus.
 
-Usage:
-  python -m alpha_lm.train --corpus data/alpha_fa.txt --output artifacts/alpha-lm.pt
-
-The script never downloads a corpus or loads pretrained weights. The corpus
-must be lawfully collected and UTF-8 plain text. Training is intended for a
-suitable workstation/cloud GPU, not a low-memory Android phone.
+No pretrained weights or remote inference services are loaded. Use a workstation
+or cloud GPU for meaningful training; low-memory phones are not training hosts.
 """
 import argparse
 import json
@@ -25,8 +21,8 @@ def read_corpus(path):
     return text
 
 
-def make_stream(text):
-    return torch.tensor(encode(text), dtype=torch.long)
+def make_stream(text, tokenizer):
+    return torch.tensor(tokenizer.encode(text), dtype=torch.long)
 
 
 def sample_batch(stream, batch_size, context_length, device):
@@ -50,7 +46,9 @@ def main():
     parser.add_argument("--kv-heads", type=int, default=2)
     parser.add_argument("--layers", type=int, default=6)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
-    parser.add_argument("--seed", type=int, default=2027)\n    parser.add_argument("--vocab-size", type=int, default=2048)\n    parser.add_argument("--min-token-frequency", type=int, default=2)
+    parser.add_argument("--seed", type=int, default=2027)
+    parser.add_argument("--vocab-size", type=int, default=2048)
+    parser.add_argument("--min-token-frequency", type=int, default=2)
     args = parser.parse_args()
     if args.steps < 1 or args.batch_size < 1:
         parser.error("steps and batch-size must be positive")
@@ -58,7 +56,11 @@ def main():
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     text = read_corpus(args.corpus)
-    stream = make_stream(text)
+    tokenizer = AlphaBPETokenizer.train(
+        [text], vocab_size=args.vocab_size,
+        min_frequency=args.min_token_frequency,
+    )
+    stream = make_stream(text, tokenizer)
     split = max(args.context_length + 2, int(stream.numel() * 0.95))
     split = min(split, stream.numel() - args.context_length - 1)
     train_stream, validation_stream = stream[:split], stream[split:]
@@ -67,8 +69,12 @@ def main():
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     config = ModelConfig(
-        vocab_size=tokenizer.vocab_size, context_length=args.context_length, d_model=args.d_model,
-        n_heads=args.heads, n_kv_heads=args.kv_heads, n_layers=args.layers,
+        vocab_size=tokenizer.vocab_size,
+        context_length=args.context_length,
+        d_model=args.d_model,
+        n_heads=args.heads,
+        n_kv_heads=args.kv_heads,
+        n_layers=args.layers,
     )
     model = ALPHALM(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
@@ -89,7 +95,8 @@ def main():
                 )
                 _, validation_loss = model(vx, vy)
             print(json.dumps({
-                "step": step, "train_loss": round(float(loss.item()), 5),
+                "step": step,
+                "train_loss": round(float(loss.item()), 5),
                 "validation_loss": round(float(validation_loss.item()), 5),
                 "device": device,
             }))
@@ -101,10 +108,13 @@ def main():
         "format": "alpha-lm-v2",
         "config": model.config_dict(),
         "state_dict": model.state_dict(),
+        "tokenizer": tokenizer.to_dict(),
         "training": {
-            "steps": args.steps, "seed": args.seed,
+            "steps": args.steps,
+            "seed": args.seed,
             "corpus_characters": len(text),
-            "tokenizer": "alpha-bpe-v1",\n            "tokenizer_vocab_size": tokenizer.vocab_size,
+            "tokenizer": "alpha-bpe-v1",
+            "tokenizer_vocab_size": tokenizer.vocab_size,
             "initialization": "random",
             "pretrained_weights": False,
         },
