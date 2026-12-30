@@ -182,17 +182,58 @@ final class AuthApi {
             InputStream response = status >= 200 && status < 300
                     ? connection.getInputStream() : connection.getErrorStream();
             String responseBody = readFully(response);
-            JSONObject result = responseBody.isEmpty() ? new JSONObject() : new JSONObject(responseBody);
-            if (status < 200 || status >= 300) {
-                throw new ApiException(
-                        status,
-                        result.optString("code", "request_failed"),
-                        result.optString("error", "درخواست انجام نشد."));
-            }
-            return result;
+            return parseResponse(status, responseBody);
         } finally {
             connection.disconnect();
         }
+    }
+
+    static JSONObject parseResponse(int status, String responseBody) throws IOException {
+        String body = responseBody == null ? "" : responseBody.trim();
+        JSONObject result = null;
+        if (!body.isEmpty()) {
+            try {
+                Object parsed = new org.json.JSONTokener(body).nextValue();
+                if (parsed instanceof JSONObject) {
+                    result = (JSONObject) parsed;
+                }
+            } catch (JSONException ignored) {
+                // A non-JSON or malformed body is handled below without crashing the UI.
+            }
+        }
+
+        if (status < 200 || status >= 300) {
+            String code = result == null ? "request_failed"
+                    : result.optString("code", "request_failed");
+            String message = result == null ? "" : result.optString("error", "");
+            if (message.isEmpty()) {
+                if (status == 400) {
+                    message = "اطلاعات ارسالی معتبر نیست. ایمیل و رمز عبور را بررسی کنید.";
+                } else if (status == 401) {
+                    message = "اطلاعات ورود معتبر نیست یا نشست شما پایان یافته است.";
+                } else if (status == 403) {
+                    message = "اجازه انجام این درخواست وجود ندارد.";
+                } else if (status == 404) {
+                    message = "مسیر درخواستی در سرور پیدا نشد.";
+                } else if (status == 429) {
+                    message = "تعداد درخواست‌ها بیش از حد مجاز است. چند دقیقه صبر کنید و دوباره تلاش کنید.";
+                    code = "rate_limited";
+                } else if (status >= 500) {
+                    message = "سرور موقتاً با مشکل روبه‌رو شده است. کمی بعد دوباره تلاش کنید.";
+                } else {
+                    message = "درخواست انجام نشد (HTTP " + status + ").";
+                }
+            }
+            throw new ApiException(status, code, message);
+        }
+
+        if (result == null) {
+            throw new ApiException(status, "invalid_response",
+                    body.isEmpty()
+                            ? "سرور پاسخ خالی فرستاد. اتصال اینترنت را بررسی و دوباره تلاش کنید."
+                            : "پاسخ سرور قابل‌خواندن نیست؛ لطفاً کمی بعد دوباره تلاش کنید.");
+        }
+        return result;
     }
 
     private String readFully(InputStream stream) throws IOException {
