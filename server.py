@@ -2,7 +2,6 @@
 
 import json
 import os
-import sqlite3
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -293,8 +292,6 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
                 self._handle_auth_post(path, payload)
             except auth_service.AuthError as error:
                 self._send_auth_error(error)
-            except sqlite3.Error:
-                self._send_json(500, {"error": "Could not access authentication storage."})
             return
         if path in ("/memory", "/memory/clear"):
             try:
@@ -343,9 +340,6 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             return
         except ValueError as error:
             self._send_json(400, {"error": str(error)})
-            return
-        except sqlite3.Error:
-            self._send_json(500, {"error": "Could not access the conversation memory."})
             return
         self._send_json(200, {"engine": engine.ENGINE_NAME, "reply": reply})
 
