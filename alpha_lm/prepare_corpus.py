@@ -13,6 +13,7 @@ from pathlib import Path
 
 ALLOWED_LICENSES = {"CC0-1.0", "CC-BY-4.0", "CC-BY-3.0", "PUBLIC-DOMAIN"}
 SPLITS = ("train", "validation", "test")
+LANGUAGE_TAG = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 
 
 def sha256(path):
@@ -43,13 +44,16 @@ def prepare(manifest_path, output_dir):
 
     for index, item in enumerate(entries, start=1):
         required = (
-            "path", "source_url", "license", "attribution", "sha256", "split",
+            "path", "source_url", "language", "license", "attribution", "sha256", "split",
             "rights_review_status", "rights_evidence_url",
             "privacy_review_status", "reviewer", "reviewed_at",
         )
         missing = [key for key in required if not item.get(key)]
         if missing:
             raise ValueError(f"source #{index}: missing {', '.join(missing)}")
+        language = str(item["language"])
+        if not LANGUAGE_TAG.fullmatch(language):
+            raise ValueError(f"source #{index}: invalid language tag: {language}")
         split = item["split"]
         if split not in SPLITS:
             raise ValueError(f"source #{index}: split must be one of {SPLITS}")
@@ -80,6 +84,7 @@ def prepare(manifest_path, output_dir):
         grouped[split].append(text)
         audit_sources.append({
             "path": item["path"], "source_url": item["source_url"],
+            "language": language,
             "license": item["license"], "attribution": item["attribution"],
             "rights_review_status": item["rights_review_status"],
             "rights_evidence_url": evidence_url,
