@@ -155,8 +155,12 @@ class AuthHTTPTests(unittest.TestCase):
 
     def test_api_does_not_allow_arbitrary_cross_origin_access(self):
         request = Request(self.base + "/health", headers={"Origin": "https://attacker.example"})
-        with urlopen(request) as response:
-            self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+        with patch.object(engine, "get_config", return_value={
+            "model_ready": True, "model": "ALPHA-LM", "mode": "online",
+            "memory": "SUPABASE_CLOUD", "reason": None,
+        }):
+            with urlopen(request) as response:
+                self.assertNotIn("Access-Control-Allow-Origin", response.headers)
 
     def test_root_serves_persian_login_and_logout_ui(self):
         with urlopen(self.base + "/") as response:
