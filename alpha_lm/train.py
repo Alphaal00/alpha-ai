@@ -1,0 +1,115 @@
+"""Train ALPHA-LM from random initialization on an owner-provided text corpus.
+
+Usage:
+  python -m alpha_lm.train --corpus data/alpha_fa.txt --output artifacts/alpha-lm.pt
+
+The script never downloads a corpus or loads pretrained weights. The corpus
+must be lawfully collected and UTF-8 plain text. Training is intended for a
+suitable workstation/cloud GPU, not a low-memory Android phone.
+"""
+import argparse
+import json
+import random
+from pathlib import Path
+
+import torch
+
+from .model import ALPHALM, ModelConfig
+from .tokenizer import encode
+
+
+def read_corpus(path):
+    text = Path(path).read_text(encoding="utf-8")
+    if len(text.strip()) < 1000:
+        raise ValueError("corpus is too small; provide at least 1,000 characters")
+    return text
+
+
+def make_stream(text):
+    return torch.tensor(encode(text), dtype=torch.long)
+
+
+def sample_batch(stream, batch_size, context_length, device):
+    if stream.numel() <= context_length + 1:
+        raise ValueError("tokenized corpus must exceed context_length + 1")
+    starts = torch.randint(0, stream.numel() - context_length - 1, (batch_size,))
+    x = torch.stack([stream[i:i + context_length] for i in starts])
+    y = torch.stack([stream[i + 1:i + context_length + 1] for i in starts])
+    return x.to(device), y.to(device)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Train ALPHA-LM from scratch")
+    parser.add_argument("--corpus", required=True)
+    parser.add_argument("--output", default="artifacts/alpha-lm.pt")
+    parser.add_argument("--steps", type=int, default=5000)
+    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--context-length", type=int, default=256)
+    parser.add_argument("--d-model", type=int, default=128)
+    parser.add_argument("--heads", type=int, default=4)
+    parser.add_argument("--layers", type=int, default=4)
+    parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--seed", type=int, default=2027)
+    args = parser.parse_args()
+    if args.steps < 1 or args.batch_size < 1:
+        parser.error("steps and batch-size must be positive")
+
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    text = read_corpus(args.corpus)
+    stream = make_stream(text)
+    split = max(args.context_length + 2, int(stream.numel() * 0.95))
+    split = min(split, stream.numel() - args.context_length - 1)
+    train_stream, validation_stream = stream[:split], stream[split:]
+    if validation_stream.numel() <= args.context_length + 1:
+        raise ValueError("corpus needs enough text for a held-out validation section")
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    config = ModelConfig(
+        context_length=args.context_length, d_model=args.d_model,
+        n_heads=args.heads, n_layers=args.layers,
+    )
+    model = ALPHALM(config).to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
+    model.train()
+    for step in range(1, args.steps + 1):
+        x, y = sample_batch(train_stream, args.batch_size, args.context_length, device)
+        _, loss = model(x, y)
+        optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        optimizer.step()
+        if step == 1 or step % 100 == 0 or step == args.steps:
+            model.eval()
+            with torch.no_grad():
+                vx, vy = sample_batch(
+                    validation_stream, min(args.batch_size, 8),
+                    args.context_length, device,
+                )
+                _, validation_loss = model(vx, vy)
+            print(json.dumps({
+                "step": step, "train_loss": round(float(loss.item()), 5),
+                "validation_loss": round(float(validation_loss.item()), 5),
+                "device": device,
+            }))
+            model.train()
+
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    torch.save({
+        "format": "alpha-lm-v1",
+        "config": model.config_dict(),
+        "state_dict": model.state_dict(),
+        "training": {
+            "steps": args.steps, "seed": args.seed,
+            "corpus_characters": len(text),
+            "tokenizer": "utf8-byte-v1",
+            "initialization": "random",
+            "pretrained_weights": False,
+        },
+    }, output)
+    print(f"saved={output} parameters={model.parameter_count()} device={device}")
+
+
+if __name__ == "__main__":
+    main()
