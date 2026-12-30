@@ -44,7 +44,8 @@ class CausalBlock(nn.Module):
 
     def forward(self, x):
         h = self.norm1(x)
-        x = x + self.attn(h, h, h, is_causal=True, need_weights=False)[0]
+        mask = torch.triu(torch.ones(h.size(1), h.size(1), dtype=torch.bool, device=h.device), diagonal=1)
+        x = x + self.attn(h, h, h, attn_mask=mask, need_weights=False)[0]
         return x + self.ff(self.norm2(x))
 
 
