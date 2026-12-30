@@ -17,6 +17,17 @@ Set these only in the trusted backend secret manager (for example Railway Variab
 
 Generate each key with a cryptographically secure random generator. Keep an offline, access-controlled backup. Never reuse an AES-GCM nonce with the same key. Rotate by adding a new version, switching the active version, and retaining old versions until all old records are re-encrypted.
 
+## Encrypted API
+
+The backend exposes these endpoints after deployment and key configuration:
+
+- `GET /secure-memory` — list and decrypt only the signed-in user's encrypted memory.
+- `POST /secure-memory` — encrypt and store a memory item.
+- `DELETE /secure-memory/{id}` — delete one of that user's encrypted memory items.
+- `DELETE /secure-memory` — delete all encrypted memory items for that user.
+
+All calls require the user's Supabase access token. The API uses the publishable/anon key plus that user's token, not a service-role key; Postgres RLS enforces tenant ownership.
+
 ## Important boundaries
 
 - The encryption module is a tested primitive; it is not yet wired into every legacy SQLite or Supabase read/write path. Do not claim existing plaintext records have been encrypted.
