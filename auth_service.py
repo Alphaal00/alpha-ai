@@ -141,6 +141,7 @@ def _fingerprint(kind, action, value):
 
 def check_rate_limit(db, action, email, client_ip):
     """Atomically count auth attempts in managed Supabase storage."""
+    engine.load_dotenv()
     now = int(time.time())
     window_start = now - now % RATE_WINDOW_SECONDS
     buckets = (
