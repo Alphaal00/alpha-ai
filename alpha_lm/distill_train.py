@@ -1,0 +1,214 @@
+"""Supervised teacher-to-student training for ALPHA-LM.
+
+Teacher answers supervise next-token prediction, but teacher weights are never
+loaded or copied. Student weights are initialized randomly or from a prior
+ALPHA-native checkpoint only.
+"""
+import argparse
+import json
+import random
+from pathlib import Path
+
+import torch
+
+from .distillation import validate_record
+from .inference import load_model
+from .model import ALPHALM, ModelConfig
+from .tokenizer import BOS_ID, EOS_ID
+
+
+def read_clean_dataset(path):
+    samples = []
+    with Path(path).open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+                samples.append(validate_record(row))
+            except (json.JSONDecodeError, ValueError, TypeError) as exc:
+                raise ValueError(
+                    "invalid cleaned dataset row {}: {}".format(line_number, exc)
+                ) from exc
+    if len(samples) < 2:
+        raise ValueError("at least two valid examples are required for train/validation")
+    return samples
+
+
+def encode_supervised_sample(record, context_length):
+    """Mask prompt tokens; compute loss only on teacher response and EOS."""
+    prompt_ids = [BOS_ID] + list(record["prompt"].encode("utf-8"))
+    response_ids = list(record["response"].encode("utf-8")) + [EOS_ID]
+    full = prompt_ids + response_ids
+    if len(full) - 1 > context_length:
+        raise ValueError(
+            "example exceeds context_length; shorten it or use a larger model context"
+        )
+    input_ids = full[:-1]
+    targets = full[1:]
+    prompt_target_count = len(prompt_ids) - 1
+    targets[:prompt_target_count] = [-100] * prompt_target_count
+    if not any(token != -100 for token in targets):
+        raise ValueError("example has no response tokens to train on")
+    return {"input_ids": input_ids, "targets": targets}
+
+
+def collate_batch(samples, device):
+    width = max(len(sample["input_ids"]) for sample in samples)
+    input_ids = torch.full(
+        (len(samples), width), EOS_ID, dtype=torch.long, device=device
+    )
+    targets = torch.full(
+        (len(samples), width), -100, dtype=torch.long, device=device
+    )
+    for index, sample in enumerate(samples):
+        length = len(sample["input_ids"])
+        input_ids[index, :length] = torch.tensor(
+            sample["input_ids"], dtype=torch.long, device=device
+        )
+        targets[index, :length] = torch.tensor(
+            sample["targets"], dtype=torch.long, device=device
+        )
+    return input_ids, targets
+
+
+def validation_loss(model, samples, batch_size, device):
+    model.eval()
+    weighted_loss = 0.0
+    token_count = 0
+    with torch.no_grad():
+        for start in range(0, len(samples), batch_size):
+            batch = samples[start:start + batch_size]
+            inputs, targets = collate_batch(batch, device)
+            _, loss = model(inputs, targets)
+            count = int((targets != -100).sum().item())
+            weighted_loss += float(loss.item()) * count
+            token_count += count
+    model.train()
+    if token_count == 0:
+        raise ValueError("validation set contains no response targets")
+    return weighted_loss / token_count
+
+
+def train(args):
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    samples = read_clean_dataset(args.dataset)
+    random.shuffle(samples)
+    validation_count = max(1, int(round(len(samples) * 0.1)))
+    validation_count = min(validation_count, len(samples) - 1)
+    validation_rows = samples[:validation_count]
+    training_rows = samples[validation_count:]
+
+    if args.init_checkpoint:
+        device = (
+            "cuda" if torch.cuda.is_available() and args.device == "auto"
+            else ("cpu" if args.device == "auto" else args.device)
+        )
+        model = load_model(args.init_checkpoint, device=device)
+        config = model.config
+        if args.context_length and args.context_length != config.context_length:
+            raise ValueError(
+                "--context-length must match the supplied ALPHA checkpoint"
+            )
+        initialization = "alpha-checkpoint"
+    else:
+        device = (
+            "cuda" if torch.cuda.is_available() and args.device == "auto"
+            else ("cpu" if args.device == "auto" else args.device)
+        )
+        config = ModelConfig(
+            context_length=args.context_length, d_model=args.d_model,
+            n_heads=args.heads, n_layers=args.layers,
+        )
+        model = ALPHALM(config).to(device)
+        initialization = "random"
+
+    encoded_training = [
+        encode_supervised_sample(row, config.context_length) for row in training_rows
+    ]
+    encoded_validation = [
+        encode_supervised_sample(row, config.context_length) for row in validation_rows
+    ]
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
+    model.train()
+
+    for step in range(1, args.steps + 1):
+        batch = random.choices(
+            encoded_training, k=min(args.batch_size, max(args.batch_size, 1))
+        )
+        inputs, targets = collate_batch(batch, device)
+        _, loss = model(inputs, targets)
+        optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        optimizer.step()
+
+        if step == 1 or step % args.log_every == 0 or step == args.steps:
+            val_loss = validation_loss(
+                model, encoded_validation, args.batch_size, device
+            )
+            print(json.dumps({
+                "step": step,
+                "train_loss": round(float(loss.item()), 6),
+                "validation_loss": round(val_loss, 6),
+                "device": device,
+                "train_examples": len(training_rows),
+                "validation_examples": len(validation_rows),
+            }))
+            model.train()
+
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint = {
+        "format": "alpha-lm-v1",
+        "config": model.config_dict(),
+        "state_dict": model.state_dict(),
+        "training": {
+            "objective": "teacher-response-supervised-next-token",
+            "steps": args.steps,
+            "seed": args.seed,
+            "initialization": initialization,
+            "external_pretrained_weights": False,
+            "teacher_models": sorted({row["model"] for row in samples}),
+            "sample_count": len(samples),
+            "train_examples": len(training_rows),
+            "validation_examples": len(validation_rows),
+            "tokenizer": "utf8-byte-v1",
+        },
+    }
+    temporary = output.with_suffix(output.suffix + ".tmp")
+    torch.save(checkpoint, temporary)
+    temporary.replace(output)
+    print("saved={} parameters={} device={}".format(
+        output, model.parameter_count(), device
+    ))
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Train ALPHA-LM from permitted teacher answers"
+    )
+    parser.add_argument("--dataset", required=True, help="Cleaned JSONL dataset")
+    parser.add_argument("--output", default="artifacts/alpha-lm-distilled.pt")
+    parser.add_argument("--init-checkpoint", default="")
+    parser.add_argument("--steps", type=int, default=1000)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--context-length", type=int, default=256)
+    parser.add_argument("--d-model", type=int, default=128)
+    parser.add_argument("--heads", type=int, default=4)
+    parser.add_argument("--layers", type=int, default=4)
+    parser.add_argument("--learning-rate", type=float, default=1e-4)
+    parser.add_argument("--seed", type=int, default=2027)
+    parser.add_argument("--log-every", type=int, default=100)
+    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    args = parser.parse_args()
+    if args.steps < 1 or args.batch_size < 1 or args.log_every < 1:
+        parser.error("steps, batch-size, and log-every must be positive")
+    if args.learning_rate <= 0 or args.context_length < 8:
+        parser.error("learning-rate must be positive and context-length >= 8")
+    train(args)
+
+
+if __name__ == "__main__":
+    main()
