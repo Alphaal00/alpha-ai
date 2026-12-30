@@ -41,16 +41,23 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-      - name: Set up Android SDK, NDK, and CMake
+      - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: "15859902"
-          packages: |
-            platform-tools
-            platforms;android-36
-            build-tools;36.0.0
-            ndk;27.2.12479018
-            cmake;3.22.1
+      - name: Install Android SDK, NDK, and CMake packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager_path="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager_path" ]]; then
+            sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -mindepth 3 -maxdepth 3 -type f -name sdkmanager -print -quit)"
+          fi
+          if [[ -z "$sdkmanager_path" || ! -x "$sdkmanager_path" ]]; then
+            echo "Could not find sdkmanager under ANDROID_HOME/cmdline-tools." >&2
+            exit 1
+          fi
+          "$sdkmanager_path" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Install cargo-ndk
