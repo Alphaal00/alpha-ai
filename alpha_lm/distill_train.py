@@ -44,8 +44,12 @@ def encode_supervised_chunks(record, context_length, tokenizer=None):
     """
     if context_length < 8:
         raise ValueError("context_length must be at least 8")
-    prompt_ids = [BOS_ID] + list(record["prompt"].encode("utf-8"))
-    response_ids = list(record["response"].encode("utf-8")) + [EOS_ID]
+    if tokenizer is None:
+        prompt_ids = [BOS_ID] + list(record["prompt"].encode("utf-8"))
+        response_ids = list(record["response"].encode("utf-8")) + [EOS_ID]
+    else:
+        prompt_ids = tokenizer.encode(record["prompt"], add_bos=True, add_eos=False)
+        response_ids = tokenizer.encode(record["response"], add_bos=False, add_eos=True)
     full = prompt_ids + response_ids
     response_start = len(prompt_ids)
     chunks = []
@@ -134,13 +138,19 @@ def train(args):
             raise ValueError(
                 "--context-length must match the supplied ALPHA checkpoint"
             )
-        tokenizer = getattr(model, "tokenizer", None)\n        initialization = "alpha-checkpoint"
+        tokenizer = getattr(model, "tokenizer", None)
+        initialization = "alpha-checkpoint"
     else:
         device = (
             "cuda" if torch.cuda.is_available() and args.device == "auto"
             else ("cpu" if args.device == "auto" else args.device)
         )
+        tokenizer = AlphaBPETokenizer.train(
+            [row["prompt"] + "\n" + row["response"] for row in samples],
+            vocab_size=args.vocab_size,
+        )
         config = ModelConfig(
+            vocab_size=tokenizer.vocab_size,
             context_length=args.context_length, d_model=args.d_model,
             n_heads=args.heads, n_kv_heads=args.kv_heads, n_layers=args.layers,
         )
@@ -155,7 +165,7 @@ def train(args):
     encoded_validation = [
         chunk
         for row in validation_rows
-        for chunk in encode_supervised_chunks(row, config.context_length)
+        for chunk in encode_supervised_chunks(row, config.context_length, tokenizer)
     ]
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     model.train()
@@ -191,6 +201,7 @@ def train(args):
         "format": "alpha-lm-v2",
         "config": model.config_dict(),
         "state_dict": model.state_dict(),
+        "tokenizer": tokenizer.to_dict() if tokenizer is not None else None,
         "training": {
             "objective": "teacher-response-supervised-next-token",
             "steps": args.steps,
@@ -229,7 +240,8 @@ def main():
     parser.add_argument("--kv-heads", type=int, default=2)
     parser.add_argument("--layers", type=int, default=6)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
-    parser.add_argument("--seed", type=int, default=2027)\n    parser.add_argument("--vocab-size", type=int, default=2048)
+    parser.add_argument("--seed", type=int, default=2027)
+    parser.add_argument("--vocab-size", type=int, default=2048)\n    parser.add_argument("--vocab-size", type=int, default=2048)
     parser.add_argument("--log-every", type=int, default=100)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     args = parser.parse_args()
