@@ -3,6 +3,7 @@ members = [
     "alpha-core",
     "alpha-android-ffi",
     "alpha-apple-ffi",
+    "alpha-desktop-ffi",
 ]
 resolver = "2"
 
