@@ -234,6 +234,15 @@ jobs:
           aab="android-app/app/build/outputs/bundle/release/app-release.aab"
           test -s "$apk"
           test -s "$aab"
+          apk_entries="$(unzip -Z1 "$apk")"
+          for abi in armeabi-v7a arm64-v8a; do
+            if ! grep -Fxq "lib/$abi/libalpha_core.so" <<< "$apk_entries"; then
+              echo "APK is missing libalpha_core.so for $abi." >&2
+              exit 1
+            fi
+          done
+
+          test -s "$aab"
 
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt" 2>&1 || {
             echo "APK signature verification failed." >&2
