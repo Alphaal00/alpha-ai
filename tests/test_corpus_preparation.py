@@ -16,6 +16,11 @@ class CorpusPreparationTests(unittest.TestCase):
             "source_url": f"https://example.test/{name}",
             "license": "CC0-1.0",
             "attribution": "Public domain test fixture",
+            "rights_review_status": "approved",
+            "rights_evidence_url": "https://example.test/license",
+            "privacy_review_status": "passed",
+            "reviewer": "test-reviewer",
+            "reviewed_at": "2026-12-30",
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
             "split": split,
         }
@@ -64,6 +69,11 @@ class CorpusPreparationTests(unittest.TestCase):
                     "source_url": "https://example.test/outside",
                     "license": "CC0-1.0",
                     "attribution": "test",
+                    "rights_review_status": "approved",
+                    "rights_evidence_url": "https://example.test/license",
+                    "privacy_review_status": "passed",
+                    "reviewer": "test-reviewer",
+                    "reviewed_at": "2026-12-30",
                     "sha256": hashlib.sha256(outside.read_bytes()).hexdigest(),
                     "split": "train",
                 }
@@ -91,6 +101,34 @@ class CorpusPreparationTests(unittest.TestCase):
             manifest_path = root / "manifest.json"
             manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "not allowlisted"):
+                prepare(manifest_path, root / "out")
+
+    def test_rejects_source_without_explicit_rights_approval(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            entries[0]["rights_review_status"] = "pending"
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "rights review is not approved"):
+                prepare(manifest_path, root / "out")
+
+    def test_rejects_source_without_privacy_review(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            entries[1]["privacy_review_status"] = "pending"
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "privacy review has not passed"):
                 prepare(manifest_path, root / "out")
 
 
