@@ -13,7 +13,7 @@ import online_layer
 import auth_service
 import email_hook
 import alpha_secure_store
-from alpha_memory import AlphaMemory
+from cloud_memory import CloudMemory, CloudMemoryError
 
 UI_PATH = Path(__file__).with_name("ui_6.html")
 LANDING_PATH = Path(__file__).with_name("download.html")
@@ -238,7 +238,7 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
                         "engine": engine.ENGINE_NAME,
                         "status": "online" if engine.get_config()["model_ready"] else "degraded",
                         "core": engine.CORE_NAME,
-                        "sqlite_memory": "ACTIVE",
+                        "memory": "SUPABASE_CLOUD",
                         "model": engine.get_config()["model"],
                         "model_ready": engine.get_config()["model_ready"],
                         "model_checkpoint": engine.get_config()["checkpoint"],
@@ -267,14 +267,14 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             try:
                 user = auth_service.authenticate(self._bearer_token())
                 query = parse_qs(urlsplit(self.path).query).get("q", [""])[0]
-                memories = AlphaMemory(engine.DATABASE_PATH).recall(
-                    query=query, user_id=user["id"], limit=50
+                memories = CloudMemory().list_memories(
+                    user_id=user["id"], query_text=query, limit=50
                 )
                 self._send_json(200, {"memories": memories})
             except auth_service.AuthError as error:
                 self._send_auth_error(error)
-            except (sqlite3.Error, ValueError):
-                self._send_json(500, {"error": "Could not read this account's memory."})
+            except (CloudMemoryError, ValueError):
+                self._send_json(503, {"error": "Could not read this account's cloud memory."})
             return
         if path == "/auth/me":
             try:
@@ -342,12 +342,8 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             try:
                 user = auth_service.authenticate(self._bearer_token())
                 if path == "/memory/clear":
-                    removed = AlphaMemory(engine.DATABASE_PATH).forget_all(user_id=user["id"])
-                    with closing(engine.connect_db()) as db:
-                        engine.initialize_database(db)
-                        db.execute("DELETE FROM notes WHERE user_id = ?", (user["id"],))
-                        db.commit()
-                    self._send_json(200, {"deleted": removed})
+                    CloudMemory().forget_all(user["id"])
+                    self._send_json(200, {"deleted": True})
                     return
                 payload = self._read_json_body()
                 if payload is None:
@@ -356,18 +352,15 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
                 if not isinstance(content, str) or not content.strip():
                     self._send_json(400, {"error": "A non-empty content string is required."})
                     return
-                memory_id = AlphaMemory(engine.DATABASE_PATH).remember(
-                    content,
-                    user_id=user["id"],
+                memory_id = CloudMemory().remember(
+                    user_id=user["id"], content=content,
                     category=payload.get("category", "general"),
-                    source="user",
-                    memory_key=payload.get("memory_key"),
                 )
                 self._send_json(201, {"id": memory_id})
             except auth_service.AuthError as error:
                 self._send_auth_error(error)
-            except (sqlite3.Error, ValueError, TypeError) as error:
-                self._send_json(400, {"error": str(error)})
+            except (CloudMemoryError, ValueError, TypeError) as error:
+                self._send_json(503 if isinstance(error, CloudMemoryError) else 400, {"error": str(error)})
             return
         if path != "/chat":
             self._send_json(404, {"error": "Not found."})
@@ -425,25 +418,19 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
         try:
             user = auth_service.authenticate(self._bearer_token())
             if path == "/memory":
-                removed = AlphaMemory(engine.DATABASE_PATH).forget_all(user_id=user["id"])
-                with closing(engine.connect_db()) as db:
-                    engine.initialize_database(db)
-                    db.execute("DELETE FROM notes WHERE user_id = ?", (user["id"],))
-                    db.commit()
-                self._send_json(200, {"deleted": removed})
+                CloudMemory().forget_all(user["id"])
+                self._send_json(200, {"deleted": True})
                 return
             memory_id = path.rsplit("/", 1)[-1]
             if not memory_id.isdigit():
                 self._send_json(400, {"error": "Memory id must be numeric."})
                 return
-            removed = AlphaMemory(engine.DATABASE_PATH).forget(
-                int(memory_id), user_id=user["id"]
-            )
-            self._send_json(200 if removed else 404, {"deleted": removed})
+            CloudMemory().forget(user["id"], int(memory_id))
+            self._send_json(200, {"deleted": True})
         except auth_service.AuthError as error:
             self._send_auth_error(error)
-        except (sqlite3.Error, ValueError):
-            self._send_json(500, {"error": "Could not update this account's memory."})
+        except (CloudMemoryError, ValueError):
+            self._send_json(503, {"error": "Could not update this account's cloud memory."})
 
     def log_message(self, format_string, *args):
         super().log_message(format_string, *args)
