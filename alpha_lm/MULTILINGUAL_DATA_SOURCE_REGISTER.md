@@ -49,7 +49,7 @@ Before any data is admitted to a training corpus, record:
 6. Named reviewer, review date, HTTPS evidence URL and SHA-256 of the exact source artifact.
 7. Documented quality, deduplication and source-disjoint train/validation/test plan.
 
-The machine-readable corpus manifest must retain the exact source release/version, HTTPS source and rights-evidence URLs, attribution, language, split and SHA-256, plus explicit review attestations: `rights_review_status=approved`, `model_training_permission=allowed`, `commercial_use_permission=allowed`, `weight_distribution_review_status=approved`, `privacy_review_status=passed`, a named reviewer and an ISO review date. The pipeline rejects missing, pending or placeholder values. These are review attestations and do not replace examination of the underlying evidence; the reviewer must verify the full license and intended model/checkpoint distribution obligations.
+The machine-readable corpus manifest must retain the exact source release/version, HTTPS source and rights-evidence URLs, attribution, language, split and SHA-256, plus explicit review attestations: `rights_review_status=approved`, `model_training_permission=allowed`, `commercial_use_permission=allowed`, `corpus_redistribution_permission=allowed` (required because the current corpus bundle is a GitHub Release asset in a public repository), `weight_distribution_review_status=approved`, `privacy_review_status=passed`, a named reviewer and an ISO review date. The pipeline rejects missing, pending or placeholder values. These are review attestations and do not replace examination of the underlying evidence; the reviewer must verify the full license and intended model/checkpoint distribution obligations.
 
 ## Exclusion and handling rules
 
