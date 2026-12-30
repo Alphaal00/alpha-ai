@@ -129,7 +129,10 @@ def _local_reply(db, message, user_id):
             value = message.strip()[len(prefix):].strip()
             if not value:
                 return "متن حافظه خالی است."
-            AlphaMemory(DATABASE_PATH).remember(value, user_id=user_id)
+            try:
+                AlphaMemory(DATABASE_PATH).remember(value, user_id=user_id)
+            except ValueError:
+                return "این متن شامل اطلاعات حساس یا نامعتبر است و در حافظه ذخیره نشد."
             return "این اطلاعات در حافظه اختصاصی ALPHA ذخیره شد."
 
     if clean.startswith("فراموش کن ") and clean != "فراموش کن همه":
