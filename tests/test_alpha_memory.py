@@ -80,6 +80,10 @@ class AlphaMemoryTests(unittest.TestCase):
         self.memory.remember("ترجیح پاسخ فارسی", user_id="u1")
         rows = self.memory.recall("پروژه Rust", user_id="u1")
         self.assertEqual(rows[0]["content"], "پروژه ALPHA با هسته Rust")
+        self.assertEqual(
+            self.memory.recall("پروژه", user_id="u1")[0]["content"],
+            "پروژه ALPHA با هسته Rust",
+        )
 
     def test_rejects_invalid_values(self):
         with self.assertRaises(ValueError):
