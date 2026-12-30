@@ -65,7 +65,7 @@ python -m alpha_lm.train \
 
 ```bash
 python -m alpha_lm.evaluate_corpus \
-  --checkpoint artifacts/alpha-lm-v2.pt \\
+  --checkpoint artifacts/alpha-lm-v2.pt \
   --test-corpus data/alpha-corpus/test.txt \
   --corpus-audit data/alpha-corpus/corpus-audit.json \
   --output reports/alpha-lm-test-evaluation.json
