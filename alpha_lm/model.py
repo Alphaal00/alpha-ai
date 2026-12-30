@@ -12,12 +12,12 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .tokenizer import EOS_ID, VOCAB_SIZE
+from .tokenizer import EOS_ID, BASE_VOCAB_SIZE
 
 
 @dataclass
 class ModelConfig:
-    vocab_size: int = VOCAB_SIZE
+    vocab_size: int = BASE_VOCAB_SIZE
     context_length: int = 512
     d_model: int = 256
     n_heads: int = 8
