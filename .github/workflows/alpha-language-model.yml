@@ -16,5 +16,12 @@ jobs:
           python-version: "3.11"
       - name: Train experimental model from random initialization
         run: python train_alpha_lm.py
+      - name: Train multilingual tokenizer pipeline smoke test
+        run: >-
+          python train_alpha_tokenizer.py
+          data/alpha_fa_corpus.txt
+          data/alpha_multilingual_smoke_corpus.txt
+          --vocab-size 384
+          --output alpha_multilingual_tokenizer.json
       - name: Run test suite
         run: python -m unittest discover -s tests -v
