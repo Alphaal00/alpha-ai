@@ -401,10 +401,11 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             try:
                 token = self._bearer_token()
                 user = auth_service.authenticate(token)
-                memory_id = path.rsplit("/", 1)[-1]
                 if path == "/secure-memory":
-                    self._send_json(400, {"error": "Provide a secure memory record id."})
+                    removed = alpha_secure_store.delete_all_memories(user["id"], token)
+                    self._send_json(200, {"deleted": removed})
                     return
+                memory_id = path.rsplit("/", 1)[-1]
                 removed = alpha_secure_store.delete_memory(memory_id, user["id"], token)
                 self._send_json(200 if removed else 404, {"deleted": removed})
             except auth_service.AuthError as error:
