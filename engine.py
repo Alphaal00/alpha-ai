@@ -40,14 +40,15 @@ def get_config():
     }
 
 
+class _NullDatabase:
+    """Compatibility context handle; no local database is opened or persisted."""
+    def close(self):
+        return None
+
+
 def connect_db(path=None):
-    """Compatibility handle for authentication/rate-limit storage only."""
-    import os
-    import sqlite3
-    db_path = path or os.environ.get("ALPHA_AUTH_DB") or DATABASE_PATH
-    db = sqlite3.connect(db_path, timeout=10)
-    db.execute("PRAGMA busy_timeout = 10000")
-    return db
+    """Return a no-storage compatibility handle for existing server call sites."""
+    return _NullDatabase()
 
 
 def initialize_database(db):
