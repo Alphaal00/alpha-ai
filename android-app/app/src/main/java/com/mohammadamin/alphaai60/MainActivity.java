@@ -343,8 +343,8 @@ public final class MainActivity extends Activity {
     }
 
     private void showChat() {
-        buildBase("ALPHA AI 6.0", true);
-        addMessage("سلام! من ALPHA AI 6.0 هستم. چطور می‌توانم کمکتان کنم؟", false, false);
+        buildBase("ALPHA AI 7.0", true);
+        addMessage("سلام! من ALPHA AI 7.0 هستم. چطور می‌توانم کمکتان کنم؟", false, false);
         LinearLayout composer = new LinearLayout(this);
         composer.setGravity(Gravity.CENTER_VERTICAL);
         composer.setPadding(dp(12), dp(12), dp(12), dp(14));
@@ -381,7 +381,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showOfflineChat() {
-        buildBase("ALPHA CORE 6.0 | آفلاین", false);
+        buildBase("ALPHA CORE 7.0 | آفلاین", false);
         addText("این حالت روی همین گوشی اجرا می‌شود؛ بدون اینترنت، حساب کاربری یا API مدل خارجی. یادداشت‌ها در SQLite محلی ذخیره می‌شوند.");
         addButton("نمایش وضعیت هسته", () -> addMessage(localCore.respond("وضعیت"), false, false));
         addButton("نمایش حافظه محلی", () -> addMessage(localCore.respond("حافظه"), false, false));
@@ -618,7 +618,7 @@ public final class MainActivity extends Activity {
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         brand.addView(heading);
         status = new TextView(this);
-        status.setText("⚡ ALPHA AI 6.0");
+        status.setText("⚡ ALPHA AI 7.0");
         status.setTextColor(MUTED);
         status.setTextSize(12);
         brand.addView(status);
