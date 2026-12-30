@@ -1,6 +1,6 @@
 """Authenticated teacher-centered learning service backed by ALPHA SQLite memory."""
 from alpha_teacher import (
-    LearningProgress, build_lesson, build_teaching_material, evaluate_quiz
+    LearningProgress, SpacedReviewStore, build_lesson, build_teaching_material, evaluate_quiz
 )
 import engine
 
@@ -106,3 +106,26 @@ def get_progress(user_id, topic):
     if not isinstance(topic, str) or not topic.strip():
         raise ValueError("topic must be a non-empty string")
     return _store().get(user_id, topic.strip())
+
+
+
+def _review_store():
+    return SpacedReviewStore(engine.DATABASE_PATH)
+
+
+def next_review(user_id, now=None):
+    item = _review_store().next_due(user_id, now=now)
+    if item is None:
+        return {"due": False, "message": "اکنون مرور زمان‌بندی‌شده‌ای سررسید نشده است."}
+    quiz = get_quiz(item["quiz_id"])
+    return {"due": True, "review": item, "quiz": quiz}
+
+
+def complete_review(user_id, quiz_id, score, now=None):
+    quiz = QUIZZES.get(quiz_id)
+    if quiz is None:
+        raise ValueError("unknown quiz_id")
+    review = _review_store().complete(
+        user_id, quiz_id, quiz["topic"], score, now=now
+    )
+    return {"review": review, "message": "زمان مرور بعدی بر اساس نتیجه تنظیم شد."}
