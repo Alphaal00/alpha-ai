@@ -67,8 +67,13 @@ class CorpusPreparationTests(unittest.TestCase):
                     "sha256": hashlib.sha256(outside.read_bytes()).hexdigest(),
                     "split": "train",
                 }
+                entries = [
+                    entry,
+                    self._source(root, "validation.txt", "validation", "ب" * 120),
+                    self._source(root, "test.txt", "test", "ج" * 120),
+                ]
                 manifest_path = root / "manifest.json"
-                manifest_path.write_text(json.dumps({"sources": [entry]}), encoding="utf-8")
+                manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "escapes"):
                     prepare(manifest_path, root / "out")
             finally:
