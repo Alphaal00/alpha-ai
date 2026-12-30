@@ -1,0 +1,72 @@
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from alpha_lm.prepare_corpus import prepare
+
+
+class CorpusPreparationTests(unittest.TestCase):
+    def _source(self, root, name, split, text):
+        path = root / name
+        path.write_text(text, encoding="utf-8")
+        return {
+            "path": name,
+            "source_url": f"https://example.test/{name}",
+            "license": "CC0-1.0",
+            "attribution": "Public domain test fixture",
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "split": split,
+        }
+
+    def test_builds_source_disjoint_splits_and_audit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = {
+                "sources": [
+                    self._source(root, "train.txt", "train", "الف " * 80),
+                    self._source(root, "validation.txt", "validation", "ب " * 80),
+                    self._source(root, "test.txt", "test", "ج " * 80),
+                ]
+            }
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            output = root / "out"
+            report = prepare(manifest_path, output)
+            self.assertEqual(set(report["outputs"]), {"train", "validation", "test"})
+            self.assertTrue((output / "corpus-audit.json").is_file())
+            self.assertIn("الف", (output / "train.txt").read_text(encoding="utf-8"))
+            self.assertNotIn("ب", (output / "train.txt").read_text(encoding="utf-8"))
+
+    def test_rejects_hash_mismatch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            entries[0]["sha256"] = "0" * 64
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                prepare(manifest_path, root / "out")
+
+    def test_rejects_unapproved_license(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            entries[1]["license"] = "CC-BY-SA-4.0"
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "not allowlisted"):
+                prepare(manifest_path, root / "out")
+
+
+if __name__ == "__main__":
+    unittest.main()
