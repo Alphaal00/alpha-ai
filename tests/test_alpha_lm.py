@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from alpha_lm.tokenizer import (\n    AlphaBPETokenizer, BOS_ID, EOS_ID, VOCAB_SIZE, decode, encode,\n)
+from alpha_lm.tokenizer import AlphaBPETokenizer, BOS_ID, EOS_ID, VOCAB_SIZE, decode, encode
 
 
 class TokenizerTests(unittest.TestCase):
@@ -13,6 +13,21 @@ class TokenizerTests(unittest.TestCase):
     def test_special_tokens_and_byte_vocabulary(self):
         self.assertEqual(VOCAB_SIZE, 258)
         self.assertEqual(encode("A"), [BOS_ID, 65, EOS_ID])
+
+    def test_bpe_round_trip_for_persian_and_unknown_text(self):
+        tokenizer = AlphaBPETokenizer.train(
+            ["سلام آلفا. سلام جهان. آلفا هوش مصنوعی."],
+            vocab_size=300, min_frequency=2,
+        )
+        sample = "سلام آلفا و متن تازه"
+        ids = tokenizer.encode(sample)
+        self.assertEqual(tokenizer.decode(ids), sample)
+        self.assertLessEqual(max(ids), tokenizer.vocab_size - 1)
+
+    def test_bpe_serialization_round_trip(self):
+        tokenizer = AlphaBPETokenizer.train(["سلام سلام"], vocab_size=280)
+        restored = AlphaBPETokenizer.from_dict(tokenizer.to_dict())
+        self.assertEqual(restored.decode(restored.encode("سلام")), "سلام")
 
 
 try:
