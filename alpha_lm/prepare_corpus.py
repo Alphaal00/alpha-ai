@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Prepare source-separated ALPHA-LM corpora from locally supplied licensed text.
+
+No network access or scraping occurs. Every input is pinned by SHA-256 and
+assigned as a whole source/document to exactly one split.
+"""
+import argparse
+import hashlib
+import json
+import re
+import unicodedata
+from pathlib import Path
+
+ALLOWED_LICENSES = {"CC0-1.0", "CC-BY-4.0", "CC-BY-3.0", "PUBLIC-DOMAIN"}
+SPLITS = ("train", "validation", "test")
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def normalize(text):
+    text = unicodedata.normalize("NFC", text)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = re.sub(r"[\t\f\v ]+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
+def prepare(manifest_path, output_dir):
+    manifest_path = Path(manifest_path).resolve()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entries = manifest.get("sources")
+    if not isinstance(entries, list) or len(entries) < 3:
+        raise ValueError("manifest must contain at least three source entries")
+    grouped = {split: [] for split in SPLITS}
+    seen_hashes = set()
+    audit_sources = []
+
+    for index, item in enumerate(entries, start=1):
+        required = ("path", "source_url", "license", "attribution", "sha256", "split")
+        missing = [key for key in required if not item.get(key)]
+        if missing:
+            raise ValueError(f"source #{index}: missing {', '.join(missing)}")
+        split = item["split"]
+        if split not in SPLITS:
+            raise ValueError(f"source #{index}: split must be one of {SPLITS}")
+        license_id = str(item["license"]).upper()
+        if license_id not in ALLOWED_LICENSES:
+            raise ValueError(f"source #{index}: license is not allowlisted: {item['license']}")
+        path = (manifest_path.parent / item["path"]).resolve()
+        if not path.is_file():
+            raise ValueError(f"source #{index}: file not found: {item['path']}")
+        actual_hash = sha256(path)
+        if actual_hash.lower() != str(item["sha256"]).lower():
+            raise ValueError(f"source #{index}: SHA-256 mismatch: {item['path']}")
+        if actual_hash in seen_hashes:
+            raise ValueError(f"source #{index}: duplicate content hash across sources/splits")
+        seen_hashes.add(actual_hash)
+        text = normalize(path.read_text(encoding="utf-8"))
+        if len(text) < 100:
+            raise ValueError(f"source #{index}: text is too short: {item['path']}")
+        grouped[split].append(text)
+        audit_sources.append({
+            "path": item["path"], "source_url": item["source_url"],
+            "license": item["license"], "attribution": item["attribution"],
+            "sha256": actual_hash, "split": split, "characters": len(text),
+        })
+
+    missing_splits = [split for split in SPLITS if not grouped[split]]
+    if missing_splits:
+        raise ValueError(f"each split needs at least one source: missing {missing_splits}")
+
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    outputs = {}
+    for split in SPLITS:
+        target = output_dir / f"{split}.txt"
+        target.write_text("\n\n".join(grouped[split]) + "\n", encoding="utf-8")
+        outputs[split] = {
+            "path": target.name, "sha256": sha256(target),
+            "sources": len(grouped[split]),
+            "characters": sum(map(len, grouped[split])),
+        }
+    report = {
+        "format": "alpha-corpus-audit-v1",
+        "source_manifest_sha256": sha256(manifest_path),
+        "outputs": outputs,
+        "sources": audit_sources,
+        "split_policy": "whole source files; no source is shared across splits",
+        "legal_note": "Metadata and allowlist checks are not independent legal verification.",
+    }
+    report_path = output_dir / "corpus-audit.json"
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Prepare licensed ALPHA-LM train/validation/test corpora")
+    parser.add_argument("--manifest", required=True)
+    parser.add_argument("--output-dir", default="data/alpha-corpus")
+    args = parser.parse_args()
+    report = prepare(args.manifest, args.output_dir)
+    print(json.dumps({"outputs": report["outputs"], "audit": str(Path(args.output_dir) / "corpus-audit.json")}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
