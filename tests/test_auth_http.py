@@ -53,15 +53,7 @@ class AuthHTTPTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as raised:
             self._post("/chat", {"message": "hello"})
         self.assertEqual(raised.exception.code, 401)
-        with closing(engine.connect_db()) as db:
-            engine.initialize_database(db)
-            tables = {
-                row[0] for row in db.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                ).fetchall()
-            }
-            self.assertNotIn("messages", tables)
-            self.assertNotIn("notes", tables)
+        self.assertFalse(self.temp_db.exists(), "chat must not create local database files")
 
     def test_chat_uses_cloud_model_for_each_verified_user(self):
         class FakeCloud:
