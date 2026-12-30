@@ -1,40 +1,127 @@
-//! ALPHA CORE 7: small, dependency-free shared processing foundation.
-//! Platform UI, storage and lifecycle are deliberately kept in platform adapters.
+//! ALPHA CORE 7: shared, deterministic and offline-first processing engine.
+//!
+//! This crate contains platform-neutral language normalization and intent
+//! routing. Persistent memory remains behind each platform's SQLite adapter;
+//! this core does not claim to be a general-purpose generative language model.
 
 pub const CORE_VERSION: &str = "7.0.0";
+pub const MAX_INPUT_BYTES: usize = 1_048_576;
 
-/// Deterministic, offline-safe baseline. This is not represented as a
-/// general-purpose language model; richer capabilities are added behind the
-/// same stable interface after evaluation.
-pub fn process_text(input: &str) -> String {
-    let clean = normalize(input);
-    if clean.is_empty() {
-        return "پیام خالی است.".to_owned();
-    }
-    match clean.as_str() {
-        "سلام" | "درود" | "hello" | "hi" => {
-            "سلام! من ALPHA CORE 7 هستم؛ هسته مشترک و آفلاین.".to_owned()
-        }
-        "وضعیت" | "status" => {
-            "ALPHA CORE 7.0.0: فعال\nپردازش: محلی و آفلاین\nهسته مشترک چندسکویی: فعال".to_owned()
-        }
-        "کمک" | "راهنما" | "help" => {
-            "فرمان‌های پایه: سلام، وضعیت، کمک. حافظه و رابط کاربری توسط آداپتور هر پلتفرم ارائه می‌شوند.".to_owned()
-        }
-        "تو کی هستی" | "اسمت چیه" | "who are you" => {
-            "من ALPHA AI هستم؛ هسته پردازشی مشترک نسخه ۷.".to_owned()
-        }
-        _ => "پیام دریافت شد؛ این قابلیت هنوز در هسته پایه نسخه ۷ پیاده‌سازی نشده است.".to_owned(),
-    }
+/// Intents currently recognized by the offline baseline engine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Intent {
+    Empty,
+    Greeting,
+    Thanks,
+    Identity,
+    Help,
+    Status,
+    Wellbeing,
+    Unknown,
 }
 
-fn normalize(input: &str) -> String {
-    input.trim().to_lowercase()
-        .replace('ي', "ی")
-        .replace('ك', "ک")
+/// Normalize common Persian/Arabic keyboard variants and punctuation before
+/// routing. The original input is never modified by this function.
+pub fn normalize_text(input: &str) -> String {
+    let mapped: String = input
+        .trim()
+        .chars()
+        .filter(|ch| *ch != '\u{0640}' && !('\u{064B}'..='\u{065F}').contains(ch))
+        .map(|ch| match ch {
+            'ي' | 'ى' => 'ی',
+            'ك' => 'ک',
+            '؟' | '!' | '！' | '.' | '،' | ',' | '؛' | ';' | ':' => ' ',
+            other => other,
+        })
+        .collect();
+
+    mapped
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+        .to_lowercase()
+}
+
+/// Classify a message into a stable, testable intent without network access.
+pub fn classify_intent(input: &str) -> Intent {
+    if input.trim().is_empty() {
+        return Intent::Empty;
+    }
+
+    let clean = normalize_text(input);
+    if clean.is_empty() {
+        return Intent::Empty;
+    }
+
+    if matches!(clean.as_str(), "وضعیت" | "وضعیت هسته" | "status") {
+        return Intent::Status;
+    }
+
+    if matches!(
+        clean.as_str(),
+        "کمک" | "راهنما" | "help" | "چه کار می کنی" | "چه کارهایی بلدی"
+    ) {
+        return Intent::Help;
+    }
+
+    if clean.starts_with("سلام")
+        || matches!(
+            clean.as_str(),
+            "درود" | "صبح بخیر" | "عصر بخیر" | "شب بخیر" | "hello" | "hi" | "hey"
+        )
+    {
+        return Intent::Greeting;
+    }
+
+    if matches!(
+        clean.as_str(),
+        "ممنون" | "مرسی" | "سپاس" | "سپاسگزارم" | "متشکرم" | "thanks" | "thank you"
+    ) {
+        return Intent::Thanks;
+    }
+
+    if matches!(
+        clean.as_str(),
+        "خوبی" | "حالت چطوره" | "چطوری" | "how are you"
+    ) {
+        return Intent::Wellbeing;
+    }
+
+    if clean.contains("تو کی هستی")
+        || clean.contains("اسمت چیه")
+        || clean.contains("نامت چیست")
+        || matches!(clean.as_str(), "who are you" | "what is your name")
+    {
+        return Intent::Identity;
+    }
+
+    Intent::Unknown
+}
+
+/// Process one message using only the local shared core.
+pub fn process_text(input: &str) -> String {
+    match classify_intent(input) {
+        Intent::Empty => "پیام خالی است.".to_owned(),
+        Intent::Greeting => {
+            "سلام! من ALPHA CORE 7 هستم؛ هسته مشترک و آفلاین ALPHA AI.".to_owned()
+        }
+        Intent::Thanks => "خواهش می‌کنم.".to_owned(),
+        Intent::Identity => {
+            "من ALPHA AI هستم؛ هسته پردازشی مشترک نسخه ۷ با پردازش محلی و آفلاین.".to_owned()
+        }
+        Intent::Help => {
+            "قابلیت‌های فعلی هسته: گفت‌وگوی پایه آفلاین، تشخیص نیت فارسی و انگلیسی، و نرمال‌سازی متن. حافظه دائمی از طریق آداپتور SQLite هر پلتفرم مدیریت می‌شود.".to_owned()
+        }
+        Intent::Status => {
+            "ALPHA CORE 7.0.0: فعال\nپردازش: محلی و آفلاین\nتشخیص نیت پایه: فعال\nهسته مشترک چندسکویی: فعال".to_owned()
+        }
+        Intent::Wellbeing => {
+            "هسته محلی فعال است. من آماده پردازش پیام‌های پایه به‌صورت آفلاین هستم.".to_owned()
+        }
+        Intent::Unknown => {
+            "پیام دریافت شد؛ اما قابلیت پاسخ‌گویی به این موضوع هنوز در هسته آفلاین نسخه ۷ پیاده‌سازی نشده است.".to_owned()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -48,8 +135,42 @@ mod tests {
 
     #[test]
     fn normalizes_arabic_yah_and_kaf() {
-        assert!(process_text("وضعيت").contains("ALPHA CORE 7"));
-        assert!(process_text("کمك").contains("فرمان‌های پایه"));
+        assert_eq!(normalize_text("وضعيت"), "وضعیت");
+        assert_eq!(normalize_text("کمك"), "کمک");
+        assert_eq!(classify_intent("وضعيت"), Intent::Status);
+        assert_eq!(classify_intent("کمك"), Intent::Help);
+    }
+
+    #[test]
+    fn normalizes_punctuation_and_repeated_whitespace() {
+        assert_eq!(normalize_text("  سلام،   آلفا؟  "), "سلام آلفا");
+        assert_eq!(classify_intent("سلام، آلفا!"), Intent::Greeting);
+    }
+
+    #[test]
+    fn ignores_arabic_tatweel_and_diacritics() {
+        assert_eq!(normalize_text("سَــــلام"), "سلام");
+        assert_eq!(classify_intent("سَــــلام"), Intent::Greeting);
+    }
+
+    #[test]
+    fn classifies_english_basics_case_insensitively() {
+        assert_eq!(classify_intent("HELLO"), Intent::Greeting);
+        assert_eq!(classify_intent("Thank You"), Intent::Thanks);
+        assert_eq!(classify_intent("STATUS"), Intent::Status);
+    }
+
+    #[test]
+    fn classifies_persian_identity_and_wellbeing() {
+        assert_eq!(classify_intent("تو کی هستی؟"), Intent::Identity);
+        assert_eq!(classify_intent("حالت چطوره؟"), Intent::Wellbeing);
+    }
+
+    #[test]
+    fn handles_empty_and_whitespace_only_input() {
+        assert_eq!(classify_intent(""), Intent::Empty);
+        assert_eq!(classify_intent("   \n\t "), Intent::Empty);
+        assert_eq!(process_text("   "), "پیام خالی است.");
     }
 
     #[test]
