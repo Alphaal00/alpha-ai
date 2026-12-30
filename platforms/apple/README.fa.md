@@ -1,6 +1,6 @@
 # اتصال iOS و iPadOS به ALPHA CORE 7
 
-فایل `AlphaCoreAdapter.swift` مرز Swift را برای ABI مشترک Rust فراهم می‌کند. خروجی مخصوص Apple از نوع کتابخانه ایستا است؛ خروجی پویا مخصوص Android در crate جداگانه ساخته می‌شود.
+فایل `AlphaCoreAdapter.swift` مرز Swift را برای ABI مشترک Rust فراهم می‌کند. خروجی Apple از نوع کتابخانه ایستا است؛ کتابخانه پویا برای Android و Desktop در crateهای جداگانه ساخته می‌شود.
 
 ## ساخت XCFramework دستگاه و شبیه‌ساز
 
@@ -10,6 +10,6 @@
 bash platforms/apple/build_xcframework.sh
 ```
 
-این اسکریپت دو هدف `aarch64-apple-ios` و `aarch64-apple-ios-sim` را می‌سازد و فایل `platforms/apple/build/AlphaCore.xcframework` را تولید می‌کند. هدر C در `core/alpha-core/include/alpha_core.h` قرار دارد.
+اسکریپت دو هدف `aarch64-apple-ios` و `aarch64-apple-ios-sim` را می‌سازد و فایل `platforms/apple/build/AlphaCore.xcframework` را تولید می‌کند. کتابخانه ایستا از crate `alpha-core-apple-ffi` ساخته می‌شود و هدر C در `core/alpha-core/include/alpha_core.h` قرار دارد.
 
-در پروژه Xcode، فایل Swift را به target برنامه اضافه کنید و XCFramework تولیدشده را به بخش Frameworks, Libraries, and Embedded Content اضافه کنید. نسخه کامل برنامه، رابط کاربری، امضای اپل، IPA و انتشار App Store هنوز در این مرحله ساخته نشده‌اند.
+در پروژه Xcode، فایل Swift را به target برنامه اضافه و XCFramework را به بخش Frameworks, Libraries, and Embedded Content اضافه کنید. نسخه کامل برنامه، رابط کاربری، امضای اپل، IPA و انتشار App Store هنوز در این مرحله ساخته نشده‌اند.
