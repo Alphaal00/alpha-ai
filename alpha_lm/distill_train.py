@@ -99,6 +99,16 @@ def collate_batch(samples, device):
     return input_ids, targets
 
 
+def train_tokenizer(training_rows, vocab_size):
+    """Fit tokenizer only on training examples; validation text must not leak."""
+    if not training_rows:
+        raise ValueError("training rows are empty")
+    return AlphaBPETokenizer.train(
+        [row["prompt"] + "\n" + row["response"] for row in training_rows],
+        vocab_size=vocab_size,
+    )
+
+
 def validation_loss(model, samples, batch_size, device):
     model.eval()
     weighted_loss = 0.0
@@ -145,10 +155,7 @@ def train(args):
             "cuda" if torch.cuda.is_available() and args.device == "auto"
             else ("cpu" if args.device == "auto" else args.device)
         )
-        tokenizer = AlphaBPETokenizer.train(
-            [row["prompt"] + "\n" + row["response"] for row in samples],
-            vocab_size=args.vocab_size,
-        )
+        tokenizer = train_tokenizer(training_rows, vocab_size=args.vocab_size)
         config = ModelConfig(
             vocab_size=tokenizer.vocab_size,
             context_length=args.context_length, d_model=args.d_model,
