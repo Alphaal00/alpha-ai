@@ -13,7 +13,7 @@ from pathlib import Path
 
 import torch
 
-from .distill_train import encode_supervised_sample, read_clean_dataset
+from .distill_train import encode_supervised_chunks, read_clean_dataset
 from .inference import generate_text, load_model
 from .teacher import request_chat_completion
 
@@ -53,26 +53,26 @@ def evaluate(args):
     rows = read_clean_dataset(args.dataset)
     model = load_model(args.checkpoint, device=args.device)
     model.eval()
+    device = next(model.parameters()).device
     total_loss = 0.0
     total_tokens = 0
     judge_rows = []
     examples = []
 
     for row in rows:
-        encoded = encode_supervised_sample(row, model.config.context_length)
-        inputs = torch.tensor(
-            [encoded["input_ids"]], dtype=torch.long,
-            device=next(model.parameters()).device,
-        )
-        targets = torch.tensor(
-            [encoded["targets"]], dtype=torch.long,
-            device=next(model.parameters()).device,
-        )
-        with torch.no_grad():
-            _, loss = model(inputs, targets)
-        count = int((targets != -100).sum().item())
-        total_loss += float(loss.item()) * count
-        total_tokens += count
+        chunks = encode_supervised_chunks(row, model.config.context_length)
+        for encoded in chunks:
+            inputs = torch.tensor(
+                [encoded["input_ids"]], dtype=torch.long, device=device
+            )
+            targets = torch.tensor(
+                [encoded["targets"]], dtype=torch.long, device=device
+            )
+            with torch.no_grad():
+                _, loss = model(inputs, targets)
+            count = int((targets != -100).sum().item())
+            total_loss += float(loss.item()) * count
+            total_tokens += count
 
         result = {
             "prompt": row["prompt"],
