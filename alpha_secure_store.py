@@ -54,10 +54,13 @@ def _request(method, token, query="", payload=None):
 def save_memory(user_id, access_token, content, category="general"):
     if not isinstance(content, str) or not content.strip():
         raise ValueError("Memory content must be a non-empty string.")
-    from alpha_crypto import encrypt_text
-    ciphertext, nonce, version = encrypt_text(
-        content.strip(), user_id=user_id, record_type="memory"
-    )
+    try:
+        from alpha_crypto import encrypt_text, AlphaCryptoError
+        ciphertext, nonce, version = encrypt_text(
+            content.strip(), user_id=user_id, record_type="memory"
+        )
+    except (ImportError, AlphaCryptoError) as exc:
+        raise SecureStoreError("Encrypted memory is not configured on this server.") from exc
     row = {
         "user_id": user_id,
         "record_type": "memory",
