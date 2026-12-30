@@ -12,6 +12,7 @@ import engine
 import online_layer
 import auth_service
 import email_hook
+import alpha_secure_store
 from alpha_memory import AlphaMemory
 
 UI_PATH = Path(__file__).with_name("ui_6.html")
@@ -245,6 +246,19 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             except sqlite3.Error:
                 self._send_json(503, {"engine": engine.ENGINE_NAME, "status": "unhealthy"})
             return
+        if path == "/secure-memory":
+            try:
+                token = self._bearer_token()
+                user = auth_service.authenticate(token)
+                memories = alpha_secure_store.list_memories(user["id"], token)
+                self._send_json(200, {"memories": memories})
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except alpha_secure_store.SecureStoreError as error:
+                self._send_json(503, {"error": str(error)})
+            except (ValueError, sqlite3.Error):
+                self._send_json(500, {"error": "Could not read encrypted ALPHA memory."})
+            return
         if path == "/memory":
             try:
                 user = auth_service.authenticate(self._bearer_token())
@@ -300,6 +314,25 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
                 self._send_auth_error(error)
             except sqlite3.Error:
                 self._send_json(500, {"error": "Could not access authentication storage."})
+            return
+        if path == "/secure-memory":
+            try:
+                token = self._bearer_token()
+                user = auth_service.authenticate(token)
+                payload = self._read_json_body()
+                if payload is None:
+                    return
+                memory_id = alpha_secure_store.save_memory(
+                    user["id"], token, payload.get("content"),
+                    payload.get("category", "general")
+                )
+                self._send_json(201, {"id": memory_id, "encrypted": True})
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except alpha_secure_store.SecureStoreError as error:
+                self._send_json(503, {"error": str(error)})
+            except (ValueError, TypeError) as error:
+                self._send_json(400, {"error": str(error)})
             return
         if path in ("/memory", "/memory/clear"):
             try:
@@ -364,6 +397,23 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path = urlsplit(self.path).path
+        if path == "/secure-memory" or path.startswith("/secure-memory/"):
+            try:
+                token = self._bearer_token()
+                auth_service.authenticate(token)
+                memory_id = path.rsplit("/", 1)[-1]
+                if path == "/secure-memory":
+                    self._send_json(400, {"error": "Provide a secure memory record id."})
+                    return
+                removed = alpha_secure_store.delete_memory(memory_id, token)
+                self._send_json(200 if removed else 404, {"deleted": removed})
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except alpha_secure_store.SecureStoreError as error:
+                self._send_json(503, {"error": str(error)})
+            except ValueError as error:
+                self._send_json(400, {"error": str(error)})
+            return
         if path != "/memory" and not path.startswith("/memory/"):
             self._send_json(404, {"error": "Not found."})
             return
