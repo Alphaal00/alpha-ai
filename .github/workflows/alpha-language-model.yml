@@ -16,7 +16,7 @@ jobs:
           python-version: "3.11"
       - name: Train experimental model from random initialization
         run: python train_alpha_lm.py
-      - name: Train multilingual tokenizer pipeline smoke test
+      - name: Install Transformer prototype dependency\n        run: python -m pip install numpy\n      - name: Train multilingual tokenizer pipeline smoke test
         run: >-
           python train_alpha_tokenizer.py
           data/alpha_fa_corpus.txt
