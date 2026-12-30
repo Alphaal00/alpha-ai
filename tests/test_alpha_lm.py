@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from alpha_lm.tokenizer import BOS_ID, EOS_ID, VOCAB_SIZE, decode, encode
+from alpha_lm.tokenizer import (\n    AlphaBPETokenizer, BOS_ID, EOS_ID, VOCAB_SIZE, decode, encode,\n)
 
 
 class TokenizerTests(unittest.TestCase):
