@@ -1,1 +1,1 @@
-\ncryptography==46.0.3\n
+cryptography==46.0.3
