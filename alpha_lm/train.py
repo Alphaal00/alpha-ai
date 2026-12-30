@@ -15,7 +15,7 @@ from pathlib import Path
 import torch
 
 from .model import ALPHALM, ModelConfig
-from .tokenizer import encode
+from .tokenizer import AlphaBPETokenizer
 
 
 def read_corpus(path):
@@ -50,7 +50,7 @@ def main():
     parser.add_argument("--kv-heads", type=int, default=2)
     parser.add_argument("--layers", type=int, default=6)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
-    parser.add_argument("--seed", type=int, default=2027)
+    parser.add_argument("--seed", type=int, default=2027)\n    parser.add_argument("--vocab-size", type=int, default=2048)\n    parser.add_argument("--min-token-frequency", type=int, default=2)
     args = parser.parse_args()
     if args.steps < 1 or args.batch_size < 1:
         parser.error("steps and batch-size must be positive")
@@ -67,7 +67,7 @@ def main():
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     config = ModelConfig(
-        context_length=args.context_length, d_model=args.d_model,
+        vocab_size=tokenizer.vocab_size, context_length=args.context_length, d_model=args.d_model,
         n_heads=args.heads, n_kv_heads=args.kv_heads, n_layers=args.layers,
     )
     model = ALPHALM(config).to(device)
@@ -104,7 +104,7 @@ def main():
         "training": {
             "steps": args.steps, "seed": args.seed,
             "corpus_characters": len(text),
-            "tokenizer": "utf8-byte-v1",
+            "tokenizer": "alpha-bpe-v1",\n            "tokenizer_vocab_size": tokenizer.vocab_size,
             "initialization": "random",
             "pretrained_weights": False,
         },
