@@ -39,3 +39,28 @@
 - Paper: https://arxiv.org/abs/2208.13486
 - Git LFS limits: https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-git-large-file-storage
 - Git LFS billing and quotas: https://docs.github.com/en/billing/concepts/product-billing/git-lfs
+
+
+## اصلاحیهٔ ممیزی فراداده (۳۰ دسامبر ۲۰۲۶)
+
+بازبینی دوبارهٔ کارت داده و `dataset_info.json` دوگانگی مهمی را نشان می‌دهد:
+
+- کارت داده و فرادادهٔ Hugging Face فیلد `license: mit` دارند.
+- همان `dataset_info.json` در بخش citation مقدار `copyright = Creative Commons Attribution Non Commercial Share Alike 4.0 International` را برای مقاله/ارجاع ثبت می‌کند. این مقدار لزوماً مجوز خود corpus نیست، اما ابهام فراداده را بیشتر می‌کند.
+- متن کارت داده در بخش مجوز صریحاً `mit?` نوشته است، نه یک اعلامیهٔ قطعی و بی‌ابهام.
+- کارت داده می‌گوید مجموعه از چند corpus مستقل، Common Crawl، مجموعه‌های اجتماعی و دادهٔ ارائه‌شده توسط شخص ثالث ساخته شده است و مسئولیت اطلاعات شخصی احتمالی را نمی‌پذیرد.
+
+**تصمیم سخت‌گیرانه:** فعلاً هیچ‌یک از ۱۳۷ GB به‌صورت یک‌جا مجاز فرض نمی‌شود. مجوز هر منبع جزء باید از upstream آن منبع و در صورت لزوم از گردآورندگان Naab تأیید شود. تا آن زمان، Naab فقط برای طراحی فرایند ممیزی و آزمایش فنی با دادهٔ مصنوعی/مجاز استفاده می‌شود، نه برای pretraining مدل.
+
+## اصلاح مسیر split و جلوگیری از نشت داده
+
+کارت داده می‌گوید train/test با تقسیم تصادفی corpus ساخته شده‌اند. بنابراین جداسازی موجود الزاماً منبع‌محور نیست و ممکن است محتوای نزدیک یا تکراری میان train و test وجود داشته باشد. فایل‌های test میزبان نباید در آموزش استفاده شوند. برای ارزیابی معتبر ALPHA باید یک مجموعهٔ آزمون جدید، پاک‌سازی‌شده، دارای مجوز روشن و از نظر منبع و محتوای تکراری مستقل ساخته شود. validation نیز باید از داده‌های مجازِ جدا از train و test تهیه شود.
+
+## مراجع دقیق اصلاحیه
+
+- Dataset card: https://huggingface.co/datasets/SLPL/naab
+- Dataset metadata: https://huggingface.co/datasets/SLPL/naab/blob/main/dataset_info.json
+- Dataset files: https://huggingface.co/datasets/SLPL/naab/tree/main/data
+- Paper: https://arxiv.org/abs/2208.13486
+- Git LFS per-file limits: https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-git-large-file-storage
+- Git LFS quotas: https://docs.github.com/en/billing/concepts/product-billing/git-lfs
