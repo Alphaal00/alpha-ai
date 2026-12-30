@@ -64,21 +64,21 @@ class AuthHTTPTests(unittest.TestCase):
                 {"id": "user-a", "email_confirmed": True},
                 {"id": "user-b", "email_confirmed": True},
             ],
-        ):
-            with self._post("/chat", {"message": "یادداشت الف"}, "token-a") as response:
-                self.assertEqual(json.load(response)["reply"], "یادداشت در حافظه SQLite محلی ذخیره شد.")
-            with self._post("/chat", {"message": "یادداشت ب"}, "token-b") as response:
-                self.assertEqual(json.load(response)["reply"], "یادداشت در حافظه SQLite محلی ذخیره شد.")
+        ), patch("engine.generate", side_effect=["پاسخ مدل الف", "پاسخ مدل ب"]):
+            with self._post("/chat", {"message": "سلام الف"}, "token-a") as response:
+                self.assertEqual(json.load(response)["reply"], "پاسخ مدل الف")
+            with self._post("/chat", {"message": "سلام ب"}, "token-b") as response:
+                self.assertEqual(json.load(response)["reply"], "پاسخ مدل ب")
 
         with closing(engine.connect_db()) as db:
             engine.initialize_database(db)
             self.assertEqual(
-                db.execute("SELECT COUNT(*) FROM notes WHERE user_id = 'user-a'").fetchone()[0],
-                1,
+                db.execute("SELECT COUNT(*) FROM messages WHERE user_id = 'user-a'").fetchone()[0],
+                2,
             )
             self.assertEqual(
-                db.execute("SELECT COUNT(*) FROM notes WHERE user_id = 'user-b'").fetchone()[0],
-                1,
+                db.execute("SELECT COUNT(*) FROM messages WHERE user_id = 'user-b'").fetchone()[0],
+                2,
             )
 
     def test_auth_me_requires_bearer_token(self):
