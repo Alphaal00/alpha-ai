@@ -5,6 +5,8 @@ from cloud_memory import CloudMemory, CloudMemoryError
 ENGINE_NAME = "ALPHA AI"
 CORE_NAME = "ALPHA-LM ONLINE VIP"
 CORE_MODE = "ONLINE_NATIVE_MODEL_CLOUD_MEMORY"
+from pathlib import Path
+DATABASE_PATH = Path(__file__).with_name("alpha_auth.db")
 
 
 class EngineError(RuntimeError):
@@ -42,10 +44,7 @@ def connect_db(path=None):
     """Compatibility handle for authentication/rate-limit storage only."""
     import os
     import sqlite3
-    from pathlib import Path
-    db_path = path or os.environ.get(
-        "ALPHA_AUTH_DB", str(Path(__file__).with_name("alpha_auth.db"))
-    )
+    db_path = path or os.environ.get("ALPHA_AUTH_DB") or DATABASE_PATH
     db = sqlite3.connect(db_path, timeout=10)
     db.execute("PRAGMA busy_timeout = 10000")
     return db
