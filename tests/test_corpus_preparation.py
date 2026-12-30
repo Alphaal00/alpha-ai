@@ -14,11 +14,15 @@ class CorpusPreparationTests(unittest.TestCase):
         return {
             "path": name,
             "source_url": f"https://example.test/{name}",
+            "source_version": "fixture-v1",
             "language": language,
             "license": "CC0-1.0",
             "attribution": "Public domain test fixture",
             "rights_review_status": "approved",
             "rights_evidence_url": "https://example.test/license",
+            "model_training_permission": "allowed",
+            "commercial_use_permission": "allowed",
+            "weight_distribution_review_status": "approved",
             "privacy_review_status": "passed",
             "reviewer": "test-reviewer",
             "reviewed_at": "2026-12-30",
@@ -82,11 +86,15 @@ class CorpusPreparationTests(unittest.TestCase):
                 entry = {
                     "path": "../" + outside.name,
                     "source_url": "https://example.test/outside",
+                    "source_version": "fixture-v1",
                     "language": "fa",
                     "license": "CC0-1.0",
                     "attribution": "test",
                     "rights_review_status": "approved",
                     "rights_evidence_url": "https://example.test/license",
+                    "model_training_permission": "allowed",
+                    "commercial_use_permission": "allowed",
+                    "weight_distribution_review_status": "approved",
                     "privacy_review_status": "passed",
                     "reviewer": "test-reviewer",
                     "reviewed_at": "2026-12-30",
@@ -131,6 +139,76 @@ class CorpusPreparationTests(unittest.TestCase):
             manifest_path = root / "manifest.json"
             manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "rights review is not approved"):
+                prepare(manifest_path, root / "out")
+
+    def test_rejects_source_without_model_training_permission(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            entries[0]["model_training_permission"] = "pending"
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "model-training permission"):
+                prepare(manifest_path, root / "out")
+
+    def test_rejects_source_without_commercial_use_permission(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            entries[1]["commercial_use_permission"] = "not-approved"
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "commercial-use permission"):
+                prepare(manifest_path, root / "out")
+
+    def test_rejects_unreviewed_model_weight_distribution(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            entries[2]["weight_distribution_review_status"] = "pending"
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "weight distribution review"):
+                prepare(manifest_path, root / "out")
+
+    def test_rejects_non_https_source_url(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            entries[0]["source_url"] = "http://example.test/source"
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "source URL must use HTTPS"):
+                prepare(manifest_path, root / "out")
+
+    def test_rejects_placeholder_review_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            entries[0]["reviewer"] = "PENDING_REVIEW"
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "reviewer is still pending"):
                 prepare(manifest_path, root / "out")
 
     def test_rejects_source_without_privacy_review(self):
