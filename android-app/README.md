@@ -108,4 +108,4 @@ the build workflow.
 
 ## Backend and privacy requirements
 
-Chat requests require a verified Supabase session. Conversation history and saved memories are stored in Supabase Postgres and scoped to the authenticated user. The hosted backend runs ALPHA-native ALPHA-LM inference; it does not use a third-party AI model API. Keep the service behind HTTPS with request rate limits, monitoring, and an abuse-response plan at the hosting or reverse-proxy layer. SQLite remains temporarily only for backend authentication rate limits. Review and publish `PRIVACY.md` with a real contact address and public URL before Play submission.
+Chat requests require a verified Supabase session. Conversation history and saved memories are stored in Supabase Postgres and scoped to the authenticated user. The hosted backend runs ALPHA-native ALPHA-LM inference; it does not use a third-party AI model API. Keep the service behind HTTPS with request rate limits, monitoring, and an abuse-response plan at the hosting or reverse-proxy layer. Review and publish `PRIVACY.md` with a real contact address and public URL before Play submission.
