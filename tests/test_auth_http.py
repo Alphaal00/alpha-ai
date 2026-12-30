@@ -55,31 +55,46 @@ class AuthHTTPTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 401)
         with closing(engine.connect_db()) as db:
             engine.initialize_database(db)
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM messages").fetchone()[0], 0)
+            tables = {
+                row[0] for row in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+            self.assertNotIn("messages", tables)
+            self.assertNotIn("notes", tables)
 
-    def test_chat_and_notes_are_isolated_by_verified_supabase_user(self):
+    def test_chat_uses_cloud_model_for_each_verified_user(self):
+        class FakeCloud:
+            def __init__(self):
+                self.rows = []
+            def append_message(self, user_id, role, content):
+                self.rows.append((user_id, role, content))
+            def history(self, user_id, limit=12):
+                return [
+                    {"role": role, "content": content}
+                    for owner, role, content in self.rows if owner == user_id
+                ][-limit:]
+            def recall(self, user_id, query_text, limit=8):
+                return []
+
+        cloud = FakeCloud()
         with patch.object(
             auth_service, "authenticate",
             side_effect=[
                 {"id": "user-a", "email_confirmed": True},
                 {"id": "user-b", "email_confirmed": True},
             ],
-        ):
-            with self._post("/chat", {"message": "یادداشت الف"}, "token-a") as response:
-                self.assertEqual(json.load(response)["reply"], "یادداشت در حافظه SQLite محلی ذخیره شد.")
-            with self._post("/chat", {"message": "یادداشت ب"}, "token-b") as response:
-                self.assertEqual(json.load(response)["reply"], "یادداشت در حافظه SQLite محلی ذخیره شد.")
+        ), patch.object(engine, "CloudMemory", return_value=cloud), \
+             patch.object(engine, "generate", side_effect=["پاسخ الف", "پاسخ ب"]):
+            with self._post("/chat", {"message": "پیام الف"}, "token-a") as response:
+                self.assertEqual(json.load(response)["reply"], "پاسخ الف")
+            with self._post("/chat", {"message": "پیام ب"}, "token-b") as response:
+                self.assertEqual(json.load(response)["reply"], "پاسخ ب")
 
-        with closing(engine.connect_db()) as db:
-            engine.initialize_database(db)
-            self.assertEqual(
-                db.execute("SELECT COUNT(*) FROM notes WHERE user_id = 'user-a'").fetchone()[0],
-                1,
-            )
-            self.assertEqual(
-                db.execute("SELECT COUNT(*) FROM notes WHERE user_id = 'user-b'").fetchone()[0],
-                1,
-            )
+        self.assertEqual(len(cloud.history("user-a")), 2)
+        self.assertEqual(len(cloud.history("user-b")), 2)
+        self.assertNotIn("پیام ب", str(cloud.history("user-a")))
+        self.assertNotIn("پیام الف", str(cloud.history("user-b")))
 
     def test_auth_me_requires_bearer_token(self):
         with self.assertRaises(HTTPError) as raised:
