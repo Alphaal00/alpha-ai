@@ -53,6 +53,8 @@ def prepare(manifest_path, output_dir):
         if license_id not in ALLOWED_LICENSES:
             raise ValueError(f"source #{index}: license is not allowlisted: {item['license']}")
         path = (manifest_path.parent / item["path"]).resolve()
+        if not path.is_relative_to(manifest_path.parent):
+            raise ValueError(f"source #{index}: path escapes the manifest directory")
         if not path.is_file():
             raise ValueError(f"source #{index}: file not found: {item['path']}")
         actual_hash = sha256(path)
