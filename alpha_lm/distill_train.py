@@ -35,22 +35,48 @@ def read_clean_dataset(path):
     return samples
 
 
-def encode_supervised_sample(record, context_length):
-    """Mask prompt tokens; compute loss only on teacher response and EOS."""
+def encode_supervised_chunks(record, context_length):
+    """Split long byte-token examples into overlapping windows.
+
+    Loss is masked for prompt tokens and retained only for response bytes and
+    EOS. Overlapping windows avoid discarding normal-length Persian answers
+    merely because UTF-8 byte tokenization uses several tokens per character.
+    """
+    if context_length < 8:
+        raise ValueError("context_length must be at least 8")
     prompt_ids = [BOS_ID] + list(record["prompt"].encode("utf-8"))
     response_ids = list(record["response"].encode("utf-8")) + [EOS_ID]
     full = prompt_ids + response_ids
-    if len(full) - 1 > context_length:
-        raise ValueError(
-            "example exceeds context_length; shorten it or use a larger model context"
-        )
-    input_ids = full[:-1]
-    targets = full[1:]
-    prompt_target_count = len(prompt_ids) - 1
-    targets[:prompt_target_count] = [-100] * prompt_target_count
-    if not any(token != -100 for token in targets):
+    response_start = len(prompt_ids)
+    stride = max(1, context_length // 2)
+    chunks = []
+
+    for offset in range(0, len(full) - 1, stride):
+        window = full[offset:offset + context_length + 1]
+        if len(window) < 2:
+            continue
+        input_ids = window[:-1]
+        targets = window[1:]
+        for index in range(len(targets)):
+            absolute_target_position = offset + index + 1
+            if absolute_target_position < response_start:
+                targets[index] = -100
+        if any(token != -100 for token in targets):
+            chunks.append({"input_ids": input_ids, "targets": targets})
+        if offset + context_length >= len(full) - 1:
+            break
+
+    if not chunks:
         raise ValueError("example has no response tokens to train on")
-    return {"input_ids": input_ids, "targets": targets}
+    return chunks
+
+
+def encode_supervised_sample(record, context_length):
+    """Encode a short example that fits in one context window."""
+    chunks = encode_supervised_chunks(record, context_length)
+    if len(chunks) != 1:
+        raise ValueError("example requires multiple context windows")
+    return chunks[0]
 
 
 def collate_batch(samples, device):
@@ -125,18 +151,20 @@ def train(args):
         initialization = "random"
 
     encoded_training = [
-        encode_supervised_sample(row, config.context_length) for row in training_rows
+        chunk
+        for row in training_rows
+        for chunk in encode_supervised_chunks(row, config.context_length)
     ]
     encoded_validation = [
-        encode_supervised_sample(row, config.context_length) for row in validation_rows
+        chunk
+        for row in validation_rows
+        for chunk in encode_supervised_chunks(row, config.context_length)
     ]
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     model.train()
 
     for step in range(1, args.steps + 1):
-        batch = random.choices(
-            encoded_training, k=min(args.batch_size, max(args.batch_size, 1))
-        )
+        batch = random.choices(encoded_training, k=args.batch_size)
         inputs, targets = collate_batch(batch, device)
         _, loss = model(inputs, targets)
         optimizer.zero_grad(set_to_none=True)
@@ -155,6 +183,8 @@ def train(args):
                 "device": device,
                 "train_examples": len(training_rows),
                 "validation_examples": len(validation_rows),
+                "train_windows": len(encoded_training),
+                "validation_windows": len(encoded_validation),
             }))
             model.train()
 
@@ -174,6 +204,8 @@ def train(args):
             "sample_count": len(samples),
             "train_examples": len(training_rows),
             "validation_examples": len(validation_rows),
+            "train_windows": len(encoded_training),
+            "validation_windows": len(encoded_validation),
             "tokenizer": "utf8-byte-v1",
         },
     }
