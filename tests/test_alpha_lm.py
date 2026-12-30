@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from alpha_lm.tokenizer import AlphaBPETokenizer, BOS_ID, EOS_ID, VOCAB_SIZE, decode, encode
 from alpha_lm.train import verify_audit
@@ -242,6 +243,26 @@ class HeldOutEvaluationTests(unittest.TestCase):
                     root / "missing-checkpoint.pt", test_path, audit_path,
                     device="cpu",
                 )
+
+
+class DistillationLeakageTests(unittest.TestCase):
+    def test_tokenizer_is_fitted_only_on_training_rows(self):
+        from alpha_lm.distill_train import train_tokenizer
+
+        training_rows = [
+            {"prompt": "train prompt", "response": "train response"},
+        ]
+        validation_rows = [
+            {"prompt": "validation-only prompt", "response": "validation-only response"},
+        ]
+        with patch("alpha_lm.distill_train.AlphaBPETokenizer.train") as train:
+            train_tokenizer(training_rows, vocab_size=512)
+        supplied_texts = train.call_args.args[0]
+        self.assertEqual(supplied_texts, ["train prompt\ntrain response"])
+        self.assertNotIn(
+            validation_rows[0]["prompt"] + "\n" + validation_rows[0]["response"],
+            supplied_texts,
+        )
 
 
 if __name__ == "__main__":
