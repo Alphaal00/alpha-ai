@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "language": "fa",
+  "learning_principles": [
+    "از دانسته‌های قبلی یادگیرنده شروع کن.",
+    "هر مفهوم را از ساده به پیچیده آموزش بده.",
+    "پس از توضیح، تمرین کوتاه ارائه کن.",
+    "اشتباه را بدون سرزنش تحلیل و اصلاح کن.",
+    "تسلط را با شواهد چند تلاش بسنج، نه فقط یک پاسخ."
+  ],
+  "levels": ["beginner", "intermediate", "advanced"],
+  "mastery_thresholds": {
+    "needs_support": 0.0,
+    "developing": 0.5,
+    "proficient": 0.8
+  }
+}
