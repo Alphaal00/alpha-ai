@@ -106,6 +106,8 @@ def main():
     )
     random.seed(args.seed)
     torch.manual_seed(args.seed)
+    if device.type == "cuda":
+        torch.cuda.manual_seed_all(args.seed)
     train_text = read_corpus(args.corpus)
     validation_text = read_corpus(args.validation_corpus)
     # Fit BPE and model parameters on train only; validation is evaluation-only.
