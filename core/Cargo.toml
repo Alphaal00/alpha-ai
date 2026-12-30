@@ -1,0 +1,14 @@
+[workspace]
+members = [
+    "alpha-core",
+    "alpha-android-ffi",
+    "alpha-apple-ffi",
+]
+resolver = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
