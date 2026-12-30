@@ -24,10 +24,10 @@ alter table public.alpha_chat_messages enable row level security;
 alter table public.alpha_memories enable row level security;
 drop policy if exists "users read own alpha chat" on public.alpha_chat_messages;
 create policy "users read own alpha chat" on public.alpha_chat_messages
-  for select to authenticated using (auth.uid() = user_id);
+  for select to authenticated using ((select auth.uid()) = user_id);
 drop policy if exists "users read own alpha memories" on public.alpha_memories;
 create policy "users read own alpha memories" on public.alpha_memories
-  for select to authenticated using (auth.uid() = user_id);
+  for select to authenticated using ((select auth.uid()) = user_id);
 -- All writes/deletes are performed by the trusted backend service role.
 
 -- Managed authentication rate limiting; no local SQLite persistence.
