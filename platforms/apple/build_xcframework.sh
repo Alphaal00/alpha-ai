@@ -17,7 +17,7 @@ command -v rustup >/dev/null 2>&1 || {
   exit 1
 }
 
-rustup target add "$DEVICE_TARGET" "$SIM_TARGET"
+export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-13.0}"\nrustup target add "$DEVICE_TARGET" "$SIM_TARGET"
 cargo build --manifest-path "$APPLE_MANIFEST" --release --locked --target "$DEVICE_TARGET"
 cargo build --manifest-path "$APPLE_MANIFEST" --release --locked --target "$SIM_TARGET"
 
