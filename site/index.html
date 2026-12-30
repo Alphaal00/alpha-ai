@@ -3,61 +3,95 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090d18">
-  <meta name="description" content="دانلود رسمی برنامه ALPHA AI 6.0 برای اندروید">
-  <title>ALPHA AI 6.0 | دانلود رسمی</title>
+  <meta name="theme-color" content="#080d16">
+  <meta name="description" content="وب‌سایت رسمی ALPHA AI؛ معرفی هوش مصنوعی مستقل، دریافت نسخه اندروید، آشنایی با هسته، حافظه و مسیر توسعه.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="ALPHA AI — هوش مصنوعی مستقل">
+  <meta property="og:description" content="هسته اختصاصی، حافظه کاربرمحور و مسیر توسعه شفاف.">
+  <meta property="og:url" content="https://alpha-ai.com/">
+  <link rel="canonical" href="https://alpha-ai.com/">
+  <title>ALPHA AI | هوش مصنوعی مستقل</title>
   <style>
-    :root { color-scheme: dark; --bg:#090d18; --panel:#101625; --line:#26324b; --text:#edf2ff; --muted:#aab6ca; --blue:#5794ed; --green:#54d69b; }
-    * { box-sizing:border-box; }
-    body { min-height:100vh; margin:0; font-family:Tahoma,"Segoe UI",sans-serif; background:radial-gradient(circle at 85% 5%,rgba(87,148,237,.18),transparent 28rem),var(--bg); color:var(--text); }
-    a { color:inherit; }
-    .shell { width:min(1120px,calc(100% - 32px)); margin:auto; }
-    nav { height:78px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); }
-    .brand { display:flex; align-items:center; gap:12px; font-weight:700; }
-    .mark { display:grid; width:42px; height:42px; place-items:center; border-radius:13px; background:#162b4c; }
-    .links { display:flex; gap:20px; color:var(--muted); font-size:14px; }
-    .links a { text-decoration:none; }
-    main { min-height:calc(100vh - 78px); display:grid; grid-template-columns:1.1fr .9fr; align-items:center; gap:60px; padding:64px 0; }
-    .status { color:#bed8ff; font-size:13px; }
-    h1 { margin:16px 0; font-size:clamp(38px,7vw,72px); line-height:1.25; }
-    .lead { max-width:620px; color:var(--muted); font-size:18px; line-height:2; }
-    .actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:28px; }
-    .button { min-height:54px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--line); border-radius:14px; padding:0 22px; text-decoration:none; font-weight:700; }
-    .primary { border-color:transparent; background:var(--blue); color:#07101f; box-shadow:0 16px 42px rgba(87,148,237,.22); }
-    .phone { width:min(390px,84vw); aspect-ratio:390/720; justify-self:center; border:10px solid #171d2a; border-radius:38px; background:var(--panel); box-shadow:0 34px 100px rgba(0,0,0,.55); padding:20px; }
-    .chat { display:flex; flex-direction:column; gap:12px; padding-top:30px; }
-    .bubble { max-width:82%; border:1px solid var(--line); border-radius:15px 15px 4px 15px; padding:11px 13px; font-size:12px; line-height:1.9; background:#171f31; }
-    .bubble.user { align-self:flex-start; border-color:#31588f; background:#193155; border-radius:15px 15px 15px 4px; }
-    .bubble.bot { align-self:flex-end; }
-    footer { border-top:1px solid var(--line); color:var(--muted); }
-    footer .shell { display:flex; justify-content:space-between; gap:20px; padding:24px 0; font-size:13px; }
-    @media (max-width:840px) { main { grid-template-columns:1fr; } .phone { width:min(320px,78vw); } .links a:first-child { display:none; } }
+    :root{color-scheme:dark;--bg:#080d16;--surface:#101a29;--surface2:#142238;--line:#25364c;--text:#f2f6fc;--muted:#a9b8cb;--accent:#a7d66d;--accent2:#d5f49b;--blue:#8ebcff;--max:1160px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:radial-gradient(ellipse at 82% -10%,#243d50 0,transparent 36rem),radial-gradient(ellipse at 5% 48%,#182b27 0,transparent 30rem),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif;line-height:1.8}
+    a{color:inherit}.wrap{width:min(var(--max),calc(100% - 40px));margin:auto}.top{position:sticky;top:0;z-index:5;background:#080d16eF;border-bottom:1px solid #25364caa;backdrop-filter:blur(16px)}nav{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px}.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:800;letter-spacing:.04em}.mark{width:42px;height:42px;border:1px solid #9ccf6280;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#263f2b,#132333);color:var(--accent2);font-size:23px}.navlinks{display:flex;align-items:center;gap:24px;color:var(--muted);font-size:13px}.navlinks a{text-decoration:none}.navlinks a:hover{color:var(--accent2)}.nav-cta{padding:9px 16px;border:1px solid #8eae63;border-radius:11px;color:var(--accent2)!important}
+    .hero{display:grid;grid-template-columns:1.08fr .92fr;align-items:center;gap:70px;padding:92px 0 84px;min-height:590px}.eyebrow{display:inline-flex;align-items:center;gap:9px;padding:6px 12px;border:1px solid #8eae634d;border-radius:99px;color:var(--accent2);font-size:12px;background:#a7d66d0d}.dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px #a7d66d}.hero h1{font-size:clamp(42px,6.2vw,76px);line-height:1.28;letter-spacing:-.04em;margin:20px 0 16px}.hero h1 span{color:var(--accent)}.lead{max-width:620px;color:var(--muted);font-size:clamp(16px,1.8vw,19px);line-height:2.1;margin:0}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}.btn{min-height:52px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:13px;text-decoration:none;font-size:14px;font-weight:700;border:1px solid var(--line);transition:transform .2s,border-color .2s}.btn:hover{transform:translateY(-2px);border-color:var(--accent)}.btn-primary{background:var(--accent);color:#10180c;border-color:var(--accent)}.btn-secondary{background:#ffffff08;color:var(--text)}.smallnote{color:#8192a8;font-size:11px;margin-top:13px}
+    .visual{position:relative;min-height:390px;display:grid;place-items:center}.orbit{position:absolute;width:min(360px,90%);aspect-ratio:1;border:1px solid #a7d66d24;border-radius:50%;box-shadow:0 0 90px #a7d66d0c,inset 0 0 70px #8ebcff0a}.orbit:before,.orbit:after{content:"";position:absolute;border:1px solid #8ebcff25;border-radius:50%;inset:30px}.orbit:after{inset:64px;border-color:#a7d66d22}.core{position:relative;width:210px;aspect-ratio:1;border-radius:36%;display:grid;place-items:center;background:linear-gradient(145deg,#203b2c,#12243a 70%);border:1px solid #a7d66d72;box-shadow:0 25px 100px #0008,0 0 65px #a7d66d14;transform:rotate(-8deg)}.core span{transform:rotate(8deg);font-size:86px;font-weight:900;color:var(--accent2);text-shadow:0 0 40px #a7d66d55}.float{position:absolute;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#101a29eF;color:var(--muted);font-size:12px;box-shadow:0 12px 35px #0004}.float strong{color:var(--accent2);display:block;font-size:13px}.f1{top:12%;right:0}.f2{bottom:13%;left:0}.f3{bottom:2%;right:18%}
+    section{padding:72px 0}.section-head{max-width:680px;margin-bottom:32px}.kicker{color:var(--accent);font-size:12px;font-weight:700}.section-head h2{font-size:clamp(27px,4vw,40px);line-height:1.4;margin:8px 0}.section-head p{color:var(--muted);margin:0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{padding:24px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#142238b8,#0e1725e8);min-height:205px}.card-icon{width:42px;height:42px;display:grid;place-items:center;border:1px solid #a7d66d45;border-radius:13px;color:var(--accent2);background:#a7d66d0c;font-size:19px}.card h3{margin:17px 0 6px;font-size:17px}.card p{margin:0;color:var(--muted);font-size:13px;line-height:2}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:stretch}.panel{padding:30px;border:1px solid var(--line);border-radius:20px;background:#101a29c9}.panel h3{font-size:21px;margin:0 0 12px}.panel p{color:var(--muted);font-size:14px}.list{padding:0;margin:20px 0 0;list-style:none;display:grid;gap:13px}.list li{display:flex;gap:10px;color:var(--muted);font-size:13px}.check{color:var(--accent);font-weight:bold}.statusline{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);font-size:13px}.statusline:last-child{border:0}.statusline span{color:var(--muted)}.pill{font-size:11px;border:1px solid #a7d66d50;color:var(--accent2);border-radius:99px;padding:3px 9px;white-space:nowrap}.pill.dev{border-color:#8ebcff55;color:var(--blue)}
+    .cta{padding:42px;border:1px solid #a7d66d4a;border-radius:22px;background:radial-gradient(ellipse at 90% 0,#a7d66d16,transparent 60%),#111d2a}.cta h2{margin:0 0 8px;font-size:clamp(24px,4vw,36px)}.cta p{color:var(--muted);margin:0}.cta .actions{margin-top:22px}
+    footer{border-top:1px solid var(--line);padding:26px 0;color:#8192a8;font-size:12px}.foot{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}.footlinks{display:flex;gap:18px}.foot a{text-decoration:none}.foot a:hover{color:var(--accent2)}
+    @media(max-width:850px){.hero{grid-template-columns:1fr;gap:18px;padding:68px 0 42px}.visual{min-height:330px}.grid{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}.hero-copy{max-width:760px}}
+    @media(max-width:560px){.wrap{width:min(100% - 30px,var(--max))}nav{min-height:66px}.navlinks{gap:12px;font-size:11px}.navlinks a:not(.nav-cta){display:none}.brand{font-size:14px}.mark{width:37px;height:37px}.hero{padding-top:52px}.hero h1{font-size:43px}.visual{min-height:280px}.core{width:165px}.core span{font-size:68px}.orbit{width:260px}.float{font-size:10px;padding:7px 10px}.grid{grid-template-columns:1fr}.card{min-height:0}section{padding:54px 0}.panel,.cta{padding:22px}.foot{align-items:flex-start;flex-direction:column}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
   </style>
 </head>
 <body>
-  <nav class="shell" aria-label="ناوبری اصلی">
-    <div class="brand"><span class="mark">⚡</span><span>ALPHA AI</span></div>
-    <div class="links"><a href="/privacy.html">حریم خصوصی</a></div>
-  </nav>
-  <main class="shell">
-    <section>
-      <div class="status">● نسخه ۶٫۰ برای اندروید</div>
-      <h1>هوشمندی همراه، به زبان فارسی</h1>
-      <p class="lead">ALPHA AI گفتگوهای فارسی را با حافظهٔ شخصی، ورود امن و ارتباط مستقیم با سرویس هوشمند ترکیب می‌کند.</p>
-      <div class="actions">
-        <a class="button primary" href="https://github.com/MohammadAmin00/alpha-ai/releases/download/v6.0.0/app-release.apk">⬇ دانلود نسخه Android</a>
-        <a class="button" href="https://github.com/MohammadAmin00/alpha-ai">مشاهده پروژه</a>
+  <header class="top">
+    <nav class="wrap" aria-label="ناوبری اصلی">
+      <a class="brand" href="/" aria-label="صفحه اصلی ALPHA AI"><span class="mark">α</span><span>ALPHA AI</span></a>
+      <div class="navlinks">
+        <a href="#capabilities">قابلیت‌ها</a><a href="#architecture">معماری</a><a href="#roadmap">مسیر توسعه</a>
+        <a class="nav-cta" href="https://github.com/MohammadAmin00/alpha-ai/releases/latest">دریافت نسخه</a>
       </div>
-    </section>
-    <div class="phone" aria-hidden="true">
-      <strong>ALPHA AI</strong>
-      <div class="chat">
-        <div class="bubble bot">سلام؛ چطور می‌توانم کمکت کنم؟</div>
-        <div class="bubble user">یک برنامهٔ هوشمند فارسی برایم توضیح بده.</div>
-        <div class="bubble bot">می‌توانم گفتگو را حفظ کنم و پاسخ‌های مرتبط ارائه دهم.</div>
+    </nav>
+  </header>
+  <main>
+    <div class="wrap hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="dot"></span> پروژهٔ مستقل هوش مصنوعی</div>
+        <h1>فراتر از یک نام؛<br><span>ساختن ALPHA</span></h1>
+        <p class="lead">ALPHA AI یک پروژهٔ مستقل برای ساخت هستهٔ پردازشی، حافظه و در مسیر توسعه، مدل زبانی اختصاصی است؛ با تمرکز بر زبان فارسی، معماری شفاف و پیشرفت قابل‌آزمایش.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/MohammadAmin00/alpha-ai/releases/latest">↓ دریافت ALPHA AI 6.0.2</a>
+          <a class="btn btn-secondary" href="https://github.com/MohammadAmin00/alpha-ai">مشاهدهٔ سورس در GitHub ↗</a>
+        </div>
+        <p class="smallnote">نسخهٔ اندروید 6.0.2 منتشر شده است. نسخهٔ 7.1 هنوز در حال توسعه و ارزیابی است.</p>
+      </div>
+      <div class="visual" aria-label="نشان گرافیکی هسته ALPHA">
+        <div class="orbit"></div><div class="core"><span>α</span></div>
+        <div class="float f1"><strong>ALPHA CORE</strong>هستهٔ اختصاصی</div>
+        <div class="float f2"><strong>MEMORY</strong>حافظهٔ کاربرمحور</div>
+        <div class="float f3"><strong>RESEARCH 7.1</strong>در حال توسعه</div>
       </div>
     </div>
+    <section id="capabilities">
+      <div class="wrap">
+        <div class="section-head"><div class="kicker">قابلیت‌های فعلی</div><h2>آنچه امروز وجود دارد</h2><p>قابلیت‌های منتشرشده را از اهداف تحقیقاتی جدا می‌کنیم؛ هر ویژگی باید در محصول واقعی و با آزمون قابل‌بررسی باشد.</p></div>
+        <div class="grid">
+          <article class="card"><div class="card-icon">◈</div><h3>هستهٔ مستقل</h3><p>هستهٔ فعلی بر پایهٔ کد اختصاصی و اجزای سبک ساخته شده و برای پاسخ‌های عمومی در حد یک مدل زبانی بزرگ آموزش‌دیده نیست.</p></article>
+          <article class="card"><div class="card-icon">▤</div><h3>حافظهٔ گفتگو</h3><p>زیرساخت سرور از SQLite برای نگهداری پیام‌ها و یادداشت‌ها با جداسازی داده‌های کاربران استفاده می‌کند.</p></article>
+          <article class="card"><div class="card-icon">⌁</div><h3>ورود امن</h3><p>احراز هویت حساب‌ها از طریق Supabase انجام می‌شود و درخواست‌های خصوصی به نشست معتبر نیاز دارند.</p></article>
+          <article class="card"><div class="card-icon">⌕</div><h3>جست‌وجوی اینترنتی</h3><p>جست‌وجوی وب به‌صورت اختیاری و با درخواست صریح کاربر انجام می‌شود؛ تاریخچهٔ گفتگو برای جست‌وجو ارسال نمی‌شود.</p></article>
+          <article class="card"><div class="card-icon">◎</div><h3>تمرکز بر فارسی</h3><p>رابط و تجربهٔ اصلی پروژه فارسی و راست‌به‌چپ طراحی شده است؛ پشتیبانی گسترده‌تر زبانی بخشی از مسیر توسعه است.</p></article>
+          <article class="card"><div class="card-icon">⌘</div><h3>سورس قابل‌بررسی</h3><p>کد، تغییرات و آزمون‌های پروژه در مخزن GitHub نگهداری می‌شوند تا پیشرفت فنی قابل‌پیگیری باشد.</p></article>
+        </div>
+      </div>
+    </section>
+    <section id="architecture">
+      <div class="wrap">
+        <div class="section-head"><div class="kicker">معماری و شفافیت</div><h2>استقلال، با ادعای دقیق</h2><p>هدف ALPHA ساخت یک هستهٔ مستقل است؛ اما استقلال معماری به‌تنهایی به معنی توانایی یک مدل زبانی پیشرفته نیست.</p></div>
+        <div class="split">
+          <div class="panel"><h3>پایهٔ فعلی محصول</h3><p>نسخهٔ 6.0.2 از هستهٔ سبک و قواعد پردازشی اختصاصی استفاده می‌کند. نسخهٔ اندروید شامل یک طبقه‌بند عصبی کوچک برای چند نوع قصد محدود است؛ این بخش را نباید با مدل مکالمه‌ای عمومی اشتباه گرفت.</p><ul class="list"><li><span class="check">✓</span> کد و منطق هسته در مخزن پروژه</li><li><span class="check">✓</span> حافظهٔ SQLite در سرویس سرور</li><li><span class="check">✓</span> بدون نیاز هستهٔ فعلی به API مدل زبانی خارجی</li></ul></div>
+          <div class="panel"><h3>مرحلهٔ تحقیقاتی 7.1</h3><p>معماری توکن‌ساز چندزبانه و نمونهٔ اولیهٔ Transformer به شاخهٔ توسعه افزوده شده‌اند. این اجزا هنوز مدل زبانی بزرگ آموزش‌دیده یا محصول آماده نیستند.</p><ul class="list"><li><span class="check">✓</span> نمونهٔ توکن‌ساز اختصاصی با پشتیبانی Unicode</li><li><span class="check">✓</span> نمونهٔ Transformer علّی از وزن‌های تصادفی</li><li><span class="check">…</span> آموزش روی دادهٔ مجاز و ارزیابی چندزبانه</li><li><span class="check">…</span> سنجش کیفیت، سرعت، امنیت و مصرف منابع</li></ul></div>
+        </div>
+      </div>
+    </section>
+    <section id="roadmap">
+      <div class="wrap">
+        <div class="section-head"><div class="kicker">وضعیت انتشار</div><h2>مسیر توسعهٔ شفاف</h2><p>شمارهٔ نسخه به‌تنهایی نشانهٔ تکمیل قابلیت نیست. انتشار هر مرحله به نتیجهٔ ساخت و آزمون وابسته است.</p></div>
+        <div class="panel">
+          <div class="statusline"><strong>ALPHA AI 6.0.2</strong><span class="pill">منتشرشده برای Android</span></div>
+          <div class="statusline"><strong>ALPHA AI 7.1 — معماری و آموزش</strong><span class="pill dev">در حال توسعه</span></div>
+          <div class="statusline"><strong>مدل زبانی چندزبانهٔ اختصاصی</strong><span class="pill dev">تحقیق و آموزش</span></div>
+          <div class="statusline"><strong>انتشار VIP</strong><span class="pill dev">پس از ارزیابی مستقل</span></div>
+        </div>
+      </div>
+    </section>
+    <section>
+      <div class="wrap"><div class="cta"><h2>شروع از نسخهٔ منتشرشده</h2><p>نسخهٔ اندروید و تغییرات رسمی را از مخزن پروژه دریافت و بررسی کنید.</p><div class="actions"><a class="btn btn-primary" href="https://github.com/MohammadAmin00/alpha-ai/releases/latest">مشاهده و دریافت آخرین انتشار ↗</a><a class="btn btn-secondary" href="https://github.com/MohammadAmin00/alpha-ai/actions">مشاهدهٔ آزمون‌های ساخت ↗</a></div></div></div>
+    </section>
   </main>
-  <footer><div class="shell"><span>© محمدامین صادقی</span><a href="/privacy.html">سیاست حریم خصوصی</a></div></footer>
+  <footer><div class="wrap foot"><span>© 2026 ALPHA AI — ساخته‌شده توسط محمدامین صادقی</span><div class="footlinks"><a href="/privacy.html">حریم خصوصی</a><a href="https://github.com/MohammadAmin00/alpha-ai">GitHub</a><a href="mailto:smhmdamyn355@gmail.com">تماس</a></div></div></footer>
 </body>
 </html>
