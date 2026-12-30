@@ -207,7 +207,8 @@ def predict(text, model=None):
     if not model:
         model = train()
         save_model(model)
-    if not any(feature in set(model["vocab"]) for feature in _features(text)):
+    known_words = set(model["vocab"])
+    if not any("w:" + word in known_words for word in tokenize(text)):
         return None, 0.0
     return _predict_with_model(text, model)
 
