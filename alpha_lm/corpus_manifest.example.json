@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "path": "sources/train-example.txt",
+      "source_url": "https://example.org/source/train",
+      "license": "CC0-1.0",
+      "attribution": "Replace with verified author/title and attribution",
+      "sha256": "REPLACE_WITH_REAL_SHA256",
+      "split": "train"
+    },
+    {
+      "path": "sources/validation-example.txt",
+      "source_url": "https://example.org/source/validation",
+      "license": "CC0-1.0",
+      "attribution": "Replace with verified author/title and attribution",
+      "sha256": "REPLACE_WITH_REAL_SHA256",
+      "split": "validation"
+    },
+    {
+      "path": "sources/test-example.txt",
+      "source_url": "https://example.org/source/test",
+      "license": "CC0-1.0",
+      "attribution": "Replace with verified author/title and attribution",
+      "sha256": "REPLACE_WITH_REAL_SHA256",
+      "split": "test"
+    }
+  ]
+}
