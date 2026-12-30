@@ -99,6 +99,21 @@ def _local_reply(db, message, user_id):
             f"{i}. {row[0]}" for i, row in enumerate(rows, 1)
         )
 
+    if clean in {"تاریخچه", "history", "/history"}:
+        rows = db.execute(
+            "SELECT role, content, created_at FROM messages "
+            "WHERE user_id = ? ORDER BY id DESC LIMIT 10",
+            (user_id,),
+        ).fetchall()
+        if not rows:
+            return "هنوز گفتگویی در حافظه محلی ثبت نشده است."
+        labels = {"user": "شما", "assistant": "ALPHA"}
+        lines = [
+            f"{labels.get(role, role)} [{created_at}]: {content}"
+            for role, content, created_at in reversed(rows)
+        ]
+        return "۱۰ پیام آخر گفتگو (از قدیمی به جدید):\\n" + "\\n".join(lines)
+
     for prefix in ("یادداشت ", "note "):
         if clean.startswith(prefix):
             note = message.strip()[len(prefix):].strip()
