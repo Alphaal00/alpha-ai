@@ -86,7 +86,24 @@ jobs:
             echo "Could not find sdkmanager under $ANDROID_HOME/cmdline-tools" >&2
             exit 1
           fi
-          "$sdkmanager_path" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
+          "$sdkmanager_path" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-linux-androideabi,aarch64-linux-android
+
+      - name: Test and build Rust core for Android
+        id: rust_core
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          test -d "$ANDROID_NDK_HOME"
+          cargo install cargo-ndk --locked
+          cargo test --manifest-path alpha-core/Cargo.toml
+          cargo ndk -t armeabi-v7a -t arm64-v8a \
+            -o android-app/app/build/generated/jniLibs \
+            build --release --manifest-path alpha-core/Cargo.toml
 
       - name: Restore and validate owner upload keystore
         id: keystore
@@ -294,6 +311,7 @@ jobs:
           BACKEND_RESULT: ${{ steps.backend.outcome }}
           PYTHON_RESULT: ${{ steps.python_checks.outcome }}
           SDK_RESULT: ${{ steps.sdk.outcome }}
+          RUST_RESULT: ${{ steps.rust_core.outcome }}
           KEYSTORE_RESULT: ${{ steps.keystore.outcome }}
           ANDROID_RESULT: ${{ steps.android_build.outcome }}
           SIGNATURE_RESULT: ${{ steps.signature_verification.outcome }}
@@ -309,6 +327,7 @@ jobs:
             echo "| HTTPS backend /health | ${BACKEND_RESULT:-not run} |"
             echo "| Python tests and syntax | ${PYTHON_RESULT:-not run} |"
             echo "| Android SDK 36 | ${SDK_RESULT:-not run} |"
+            echo "| Rust core tests and Android native libraries | ${RUST_RESULT:-not run} |"
             echo "| Owner keystore and credentials | ${KEYSTORE_RESULT:-not run} |"
             echo "| Release tests, APK, and AAB | ${ANDROID_RESULT:-not run} |"
             echo "| Structure, signatures, and certificate match | ${SIGNATURE_RESULT:-not run} |"
