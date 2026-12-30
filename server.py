@@ -290,7 +290,10 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             except sqlite3.Error:
                 self._send_json(500, {"error": "Could not access authentication storage."})
             return
-        if path in ("/learn/lesson", "/learn/quiz", "/learn/assess", "/learn/progress"):
+        if path in (
+            "/learn/lesson", "/learn/quiz", "/learn/assess", "/learn/progress",
+            "/learn/review/next", "/learn/review/complete"
+        ):
             payload = self._read_json_body()
             if payload is None:
                 return
@@ -308,6 +311,16 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
                     result = learning_service.assess(
                         user_id, payload.get("quiz_id"), payload.get("answers")
                     )
+                elif path == "/learn/review/next":
+                    result = learning_service.next_review(user_id)
+                elif path == "/learn/review/complete":
+                    assessment = learning_service.assess(
+                        user_id, payload.get("quiz_id"), payload.get("answers")
+                    )
+                    result = learning_service.complete_review(
+                        user_id, payload.get("quiz_id"), assessment["score"]
+                    )
+                    result["assessment"] = assessment
                 else:
                     result = {"progress": learning_service.get_progress(
                         user_id, payload.get("topic")
