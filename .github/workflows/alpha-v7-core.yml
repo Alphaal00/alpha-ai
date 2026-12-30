@@ -22,6 +22,8 @@ jobs:
         run: cargo test --manifest-path core/Cargo.toml --workspace --locked
       - name: Build core and desktop CLI
         run: cargo build --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli
+      - name: Build desktop FFI library
+        run: cargo build --manifest-path core/Cargo.toml --package alpha-core-desktop-ffi --release --locked
       - name: Verify desktop CLI version
         run: cargo run --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli -- --version
 
@@ -43,7 +45,12 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: "15859902"
-          packages: "platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1"
+          packages: |
+            platform-tools
+            platforms;android-36
+            build-tools;36.0.0
+            ndk;27.2.12479018
+            cmake;3.22.1
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Install cargo-ndk
@@ -111,9 +118,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
-      - name: Test shared core
-        run: cargo test --manifest-path core/Cargo.toml --package alpha-core --locked
+      - name: Test shared core and desktop FFI
+        run: cargo test --manifest-path core/Cargo.toml --workspace --locked
       - name: Build desktop CLI
         run: cargo build --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli
+      - name: Build desktop dynamic library
+        run: cargo build --manifest-path core/Cargo.toml --package alpha-core-desktop-ffi --release --locked
       - name: Verify CLI version
         run: cargo run --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli -- --version
