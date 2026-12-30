@@ -90,6 +90,22 @@ def _local_reply(db, message, user_id):
     if clean in {"وضعیت", "status", "/status"}:
         return _status(db, user_id)
 
+    if clean.startswith(("یادآوری ", "یادت هست ", "یادت میاد ", "recall ")):
+        prefix = next(
+            item for item in ("یادآوری ", "یادت هست ", "یادت میاد ", "recall ")
+            if clean.startswith(item)
+        )
+        query = message.strip()[len(prefix):].strip()
+        memories = AlphaMemory(DATABASE_PATH).recall(
+            query=query, user_id=user_id, limit=8
+        )
+        if not memories:
+            return "در حافظه اختصاصی ALPHA مورد مرتبطی پیدا نکردم."
+        return "موارد مرتبطی که ALPHA به یاد آورد:\n" + "\n".join(
+            "[{}] {} (شناسه: {})".format(item["category"], item["content"], item["id"])
+            for item in memories
+        )
+
     if clean in {"حافظه", "memory", "/memory"}:
         memories = AlphaMemory(DATABASE_PATH).recall(user_id=user_id, limit=10)
         notes = db.execute(
@@ -202,6 +218,8 @@ def respond(db, message, user_id="local"):
     initialize_database(db)
     _save_message(db, "user", message, user_id)
     db.commit()
+    # Learn only conservative, explicit stable facts; never send data outside ALPHA.
+    AlphaMemory(DATABASE_PATH).learn_from_message(message, user_id=user_id)
     reply = _local_reply(db, message, user_id)
     _save_message(db, "assistant", reply, user_id)
     db.commit()
