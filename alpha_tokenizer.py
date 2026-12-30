@@ -31,7 +31,7 @@ class AlphaBPETokenizer:
             raise ValueError("vocab_size must be at least 256 for byte fallback")
         if min_frequency < 2:
             raise ValueError("min_frequency must be at least 2")
-        sequences = [list(text.encode("utf-8")) for text in texts if isinstance(text, str) and text]
+        sequences = [list(text.encode("utf-8")) for text in texts if isinstance(text, str) and text.strip()]
         if not sequences:
             raise ValueError("training texts contain no non-empty strings")
         merges = []
