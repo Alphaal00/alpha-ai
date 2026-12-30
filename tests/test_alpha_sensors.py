@@ -52,6 +52,34 @@ class SensorTests(unittest.TestCase):
         self.assertEqual(reading.trust, "untrusted_external")
         self.assertEqual(reading.content, "نتایج وب")
 
+    def test_gps_requires_explicit_per_request_consent(self):
+        with self.assertRaises(ValueError):
+            alpha_sensors.sense_gps_location(
+                {"latitude": 50.11, "longitude": 8.68}, consent=False
+            )
+
+    def test_gps_validates_ranges_and_returns_minimal_data(self):
+        reading = alpha_sensors.sense_gps_location(
+            {
+                "latitude": 50.1109, "longitude": 8.6821,
+                "accuracy_m": 12.5, "altitude": 1000,
+                "device_id": "private-device",
+            },
+            consent=True,
+        )
+        self.assertEqual(reading.sensor, "gps_location")
+        self.assertEqual(reading.trust, "user_consented_sensitive")
+        self.assertIn("latitude=50.11090", reading.content)
+        self.assertIn("accuracy_m=12.5", reading.content)
+        self.assertNotIn("altitude", reading.content)
+        self.assertNotIn("private-device", reading.content)
+
+    def test_gps_rejects_invalid_coordinates(self):
+        with self.assertRaises(ValueError):
+            alpha_sensors.sense_gps_location(
+                {"latitude": 95, "longitude": 0}, consent=True
+            )
+
     def test_render_requires_sensor_readings(self):
         reading = alpha_sensors.sense_user_input("سلام")
         rendered = alpha_sensors.render_observations([reading])
