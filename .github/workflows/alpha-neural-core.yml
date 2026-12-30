@@ -3,7 +3,7 @@ on:
   push:
     branches: [feature/alpha-vip-online-clean, feature/alpha-v7-ai-agent, feature/alpha-v7-sensors]
   pull_request:
-    branches: [main, feature/alpha-vip-online-clean]
+    branches: [main, feature/alpha-vip-online-clean, feature/alpha-v7-ai-agent]
 permissions:
   contents: read
 
