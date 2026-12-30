@@ -371,6 +371,10 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             user = auth_service.authenticate(self._bearer_token())
             if path == "/memory":
                 removed = AlphaMemory(engine.DATABASE_PATH).forget_all(user_id=user["id"])
+                with closing(engine.connect_db()) as db:
+                    engine.initialize_database(db)
+                    db.execute("DELETE FROM notes WHERE user_id = ?", (user["id"],))
+                    db.commit()
                 self._send_json(200, {"deleted": removed})
                 return
             memory_id = path.rsplit("/", 1)[-1]
