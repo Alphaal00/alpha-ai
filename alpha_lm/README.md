@@ -42,3 +42,20 @@ frontier-model scale. Increase capacity only with measured compute and data.
 The saved checkpoint records the architecture config, model state, seed,
 corpus character count, tokenizer version, and a flag confirming random
 initialization. It contains learned weights only after a real training run.
+
+## Local inference
+
+After a training run creates a checkpoint, load it without a hosted model
+provider:
+
+```python
+from alpha_lm.inference import load_model, generate_text
+
+model = load_model("artifacts/alpha-lm.pt", device="auto")
+answer = generate_text(model, "سلام، خودت را معرفی کن:", max_new_tokens=120)
+print(answer)
+```
+
+The loader validates the checkpoint format and uses PyTorch's
+`weights_only=True` loading mode. The model still needs meaningful training
+data and evaluation before its generated text can be considered useful.
