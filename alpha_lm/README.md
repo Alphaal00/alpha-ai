@@ -61,7 +61,7 @@ python -m alpha_lm.train \
 پس از آموزش، test فقط با ارزیاب مستقل خوانده می‌شود و هرگز برای به‌روزرسانی وزن‌ها استفاده نمی‌شود:
 
 ```bash
-python -m alpha_lm.evaluate_corpus \\
+python -m alpha_lm.evaluate_corpus \
   --checkpoint artifacts/alpha-lm-v2.pt \\
   --test-corpus data/alpha-corpus/test.txt \\
   --corpus-audit data/alpha-corpus/corpus-audit.json \\
