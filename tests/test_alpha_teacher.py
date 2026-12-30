@@ -22,6 +22,11 @@ class TeacherCoreTests(unittest.TestCase):
         self.assertEqual(result["correct"], 2)
         self.assertEqual(result["next_action"], "practice")
 
+    def test_answer_normalization_accepts_persian_and_ascii_digits(self):
+        result = evaluate_quiz(["5", "ك"], ["۵", "ک"])
+        self.assertEqual(result["correct"], 2)
+        self.assertEqual(result["score"], 1.0)
+
     def test_progress_persists_and_is_user_scoped(self):
         with tempfile.TemporaryDirectory() as folder:
             store = LearningProgress(Path(folder) / "progress.sqlite3")
