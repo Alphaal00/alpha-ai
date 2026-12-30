@@ -68,9 +68,12 @@ class StudentEncodingTests(unittest.TestCase):
         row = valid_record(prompt="پرسش " * 30, response="پاسخ آموزشی " * 30)
         chunks = encode_supervised_chunks(row, context_length=64)
         self.assertGreater(len(chunks), 1)
+        target_count = 0
         for chunk in chunks:
             self.assertLessEqual(len(chunk["input_ids"]), 64)
             self.assertTrue(any(token != -100 for token in chunk["targets"]))
+            target_count += sum(token != -100 for token in chunk["targets"])
+        self.assertEqual(target_count, len(row["response"].encode("utf-8")) + 1)
 
     def test_rejects_context_too_small(self):
         with self.assertRaises(ValueError):
