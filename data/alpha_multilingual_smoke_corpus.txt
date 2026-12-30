@@ -1,0 +1,11 @@
+# ALPHA pipeline smoke-test text only; not a representative or production training corpus.
+Hello world. ALPHA language research.
+سلام جهان. آلفا پژوهش زبان.
+مرحبا بالعالم. ألفا نموذج تجريبي.
+你好，世界。阿尔法语言研究。
+こんにちは世界。アルファの研究。
+नमस्ते दुनिया। अल्फा भाषा अनुसंधान।
+Привет, мир. Исследование языка Альфа.
+עברית ושפות נוספות.
+தமிழ் மொழி ஆராய்ச்சி.
+ქართული ენის ტესტი.
