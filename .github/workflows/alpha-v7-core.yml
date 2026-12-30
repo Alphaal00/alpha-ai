@@ -18,15 +18,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
-      - name: Test shared core
-        working-directory: core/alpha-core
-        run: cargo test --locked
+      - name: Test shared core and platform FFI crates
+        run: cargo test --manifest-path core/Cargo.toml --workspace --locked
       - name: Build core and desktop CLI
-        working-directory: core/alpha-core
-        run: cargo build --release --locked --bin alpha-core-cli
+        run: cargo build --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli
       - name: Verify desktop CLI version
-        working-directory: core/alpha-core
-        run: cargo run --release --locked --bin alpha-core-cli -- --version
+        run: cargo run --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli -- --version
 
   android-jni:
     runs-on: ubuntu-latest
@@ -52,18 +49,17 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
       - name: Build Rust shared libraries for Android ABIs
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
           set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           cargo ndk \
             -t armeabi-v7a -t arm64-v8a -t x86 -t x86_64 \
             -o "$GITHUB_WORKSPACE/android-app/app/src/main/jniLibs" \
             --platform 23 build --release --locked
           for abi in armeabi-v7a arm64-v8a x86 x86_64; do
-            test -s "$GITHUB_WORKSPACE/android-app/app/src/main/jniLibs/$abi/libalpha_core.so"
+            test -s "$GITHUB_WORKSPACE/android-app/app/src/main/jniLibs/$abi/libalpha_core_android.so"
           done
-        working-directory: core/alpha-core
+        working-directory: core/alpha-android-ffi
       - name: Build Android debug APK and run unit tests
         working-directory: android-app
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
@@ -82,18 +78,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Apple Rust targets
         run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
-      - name: Build iOS device library
-        run: cargo build --manifest-path core/alpha-core/Cargo.toml --release --locked --target aarch64-apple-ios
-      - name: Build iOS simulator library
-        run: cargo build --manifest-path core/alpha-core/Cargo.toml --release --locked --target aarch64-apple-ios-sim
+      - name: Build iOS device static library
+        run: cargo build --manifest-path core/alpha-apple-ffi/Cargo.toml --release --locked --target aarch64-apple-ios
+      - name: Build iOS simulator static library
+        run: cargo build --manifest-path core/alpha-apple-ffi/Cargo.toml --release --locked --target aarch64-apple-ios-sim
       - name: Type-check Swift adapter
         run: swiftc -typecheck platforms/apple/AlphaCoreAdapter.swift
       - name: Assemble iOS XCFramework
         run: |
           xcodebuild -create-xcframework \
-            -library core/alpha-core/target/aarch64-apple-ios/release/libalpha_core.a \
+            -library core/target/aarch64-apple-ios/release/libalpha_core_apple.a \
             -headers core/alpha-core/include \
-            -library core/alpha-core/target/aarch64-apple-ios-sim/release/libalpha_core.a \
+            -library core/target/aarch64-apple-ios-sim/release/libalpha_core_apple.a \
             -headers core/alpha-core/include \
             -output "$RUNNER_TEMP/AlphaCore.xcframework"
       - name: Upload iOS native framework
@@ -116,11 +112,8 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Test shared core
-        working-directory: core/alpha-core
-        run: cargo test --locked
+        run: cargo test --manifest-path core/Cargo.toml --package alpha-core --locked
       - name: Build desktop CLI
-        working-directory: core/alpha-core
-        run: cargo build --release --locked --bin alpha-core-cli
+        run: cargo build --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli
       - name: Verify CLI version
-        working-directory: core/alpha-core
-        run: cargo run --release --locked --bin alpha-core-cli -- --version
+        run: cargo run --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli -- --version
