@@ -1,7 +1,7 @@
 # ALPHA-LM v1
 
 ALPHA-LM is the first general next-token language-model architecture in the
-ALPHA AI 7.0 development branch. It is a decoder-only causal Transformer with
+ALPHA AI 7.1 development branch. It is a decoder-only causal Transformer with
 learned token/position embeddings, pre-normalized attention and MLP blocks,
 GELU activation, tied input/output token weights, and an autoregressive
 next-token objective.
