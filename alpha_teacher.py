@@ -146,3 +146,63 @@ class LearningProgress:
             "attempts": row[0], "best_score": row[1],
             "last_score": row[2], "updated_at": row[3]
         }
+
+
+# Curated, reviewed starter material. Unknown topics receive a safe lesson scaffold,
+# never fabricated subject facts.
+LESSON_LIBRARY = {
+    "جمع": {
+        "definition": "جمع یعنی کنار هم گذاشتن مقدارها برای پیدا کردن مجموع آن‌ها.",
+        "example": "اگر ۲ سیب داشته باشی و ۳ سیب دیگر بگیری، مجموع ۲ + ۳ = ۵ سیب است.",
+        "worked_steps": ["از عدد ۲ شروع کن.", "سه واحد جلو برو: ۳، ۴، ۵.", "پس حاصل ۲ + ۳ برابر ۵ است."],
+        "common_mistake": "علامت جمع را با تفریق اشتباه نکن؛ در جمع مقدارها با هم ترکیب می‌شوند.",
+        "practice": "۴ + ۲ را حساب کن و توضیح بده چگونه به پاسخ رسیدی."
+    },
+    "ضرب": {
+        "definition": "ضرب راه کوتاه‌تری برای جمع کردن چند گروه مساوی است.",
+        "example": "۳ گروه ۴تایی یعنی ۴ + ۴ + ۴ = ۱۲، پس ۳ × ۴ = ۱۲.",
+        "worked_steps": ["تعداد گروه‌ها را مشخص کن: ۳ گروه.", "تعداد هر گروه را مشخص کن: ۴.", "۴ را سه بار جمع کن؛ حاصل ۱۲ است."],
+        "common_mistake": "در ۳ × ۴، عدد ۳ تعداد گروه‌ها و ۴ تعداد اعضای هر گروه است؛ حاصل در هر دو حالت ۱۲ می‌شود.",
+        "practice": "۵ گروه ۲تایی چند عضو دارند؟ آن را با جمع تکراری هم نشان بده."
+    },
+    "تفریق": {
+        "definition": "تفریق یعنی کم کردن یک مقدار از مقدار دیگر و پیدا کردن باقی‌مانده.",
+        "example": "اگر ۷ مداد داشته باشی و ۲ مداد را بدهی، ۷ − ۲ = ۵ مداد باقی می‌ماند.",
+        "worked_steps": ["از ۷ شروع کن.", "دو واحد به عقب برگرد: ۶ و ۵.", "پس حاصل ۷ − ۲ برابر ۵ است."],
+        "common_mistake": "در تفریق ترتیب عددها مهم است؛ ۷ − ۲ با ۲ − ۷ یکسان نیست.",
+        "practice": "۹ − ۴ را حساب کن و با یک مثال روزمره توضیح بده."
+    },
+    "ریاضی پایه": {
+        "definition": "ریاضی پایه به شناخت عددها و انجام عملیات اصلی مانند جمع، تفریق و ضرب می‌پردازد.",
+        "example": "برای محاسبه ۲ + ۳، سه واحد پس از عدد ۲ را می‌شماریم و به ۵ می‌رسیم.",
+        "worked_steps": ["عملیات موردنیاز را از روی علامت تشخیص بده.", "عدد شروع را مشخص کن.", "عملیات را مرحله‌به‌مرحله انجام بده.", "پاسخ را با یک روش دیگر بررسی کن."],
+        "common_mistake": "پیش از محاسبه، علامت عملیات را دقیق بخوان.",
+        "practice": "۶ + ۳ را حل کن و روش خود را توضیح بده."
+    }
+}
+
+
+def build_teaching_material(topic: str, learner_level: str):
+    """Return reviewed starter explanations for supported topics."""
+    if learner_level not in LEVELS:
+        raise ValueError("unsupported learner level")
+    normalized = topic.strip().casefold()
+    item = next(
+        (value for key, value in LESSON_LIBRARY.items() if key.casefold() == normalized),
+        None
+    )
+    if item is None:
+        return {
+            "content_available": False,
+            "notice": "برای این موضوع هنوز محتوای علمی تأییدشده در کتابخانه آموزشی ثبت نشده است.",
+            "teacher_prompt": "ابتدا منبع معتبر و سطح یادگیرنده را مشخص کن؛ سپس مفهوم، مثال و تمرین را با ارجاع به منبع ارائه بده."
+        }
+    material = dict(item)
+    if learner_level == "beginner":
+        material["teaching_style"] = "زبان ساده، مثال روزمره و گام‌های کوتاه"
+    elif learner_level == "intermediate":
+        material["teaching_style"] = "پیوند با دانسته‌های قبلی و مقایسه دو روش حل"
+    else:
+        material["teaching_style"] = "تحلیل روش، بررسی محدودیت‌ها و تعمیم به مسئله تازه"
+    material["content_available"] = True
+    return material
