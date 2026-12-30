@@ -42,13 +42,24 @@ def prepare(manifest_path, output_dir):
     audit_sources = []
 
     for index, item in enumerate(entries, start=1):
-        required = ("path", "source_url", "license", "attribution", "sha256", "split")
+        required = (
+            "path", "source_url", "license", "attribution", "sha256", "split",
+            "rights_review_status", "rights_evidence_url",
+            "privacy_review_status", "reviewer", "reviewed_at",
+        )
         missing = [key for key in required if not item.get(key)]
         if missing:
             raise ValueError(f"source #{index}: missing {', '.join(missing)}")
         split = item["split"]
         if split not in SPLITS:
             raise ValueError(f"source #{index}: split must be one of {SPLITS}")
+        if item["rights_review_status"] != "approved":
+            raise ValueError(f"source #{index}: rights review is not approved")
+        if item["privacy_review_status"] != "passed":
+            raise ValueError(f"source #{index}: privacy review has not passed")
+        evidence_url = str(item["rights_evidence_url"])
+        if not evidence_url.startswith("https://"):
+            raise ValueError(f"source #{index}: rights evidence URL must use HTTPS")
         license_id = str(item["license"]).upper()
         if license_id not in ALLOWED_LICENSES:
             raise ValueError(f"source #{index}: license is not allowlisted: {item['license']}")
@@ -70,6 +81,10 @@ def prepare(manifest_path, output_dir):
         audit_sources.append({
             "path": item["path"], "source_url": item["source_url"],
             "license": item["license"], "attribution": item["attribution"],
+            "rights_review_status": item["rights_review_status"],
+            "rights_evidence_url": evidence_url,
+            "privacy_review_status": item["privacy_review_status"],
+            "reviewer": item["reviewer"], "reviewed_at": item["reviewed_at"],
             "sha256": actual_hash, "split": split, "characters": len(text),
         })
 
