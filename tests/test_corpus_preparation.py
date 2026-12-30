@@ -183,6 +183,20 @@ class CorpusPreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "weight distribution review"):
                 prepare(manifest_path, root / "out")
 
+    def test_rejects_placeholder_source_version(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [
+                self._source(root, "a.txt", "train", "a" * 120),
+                self._source(root, "b.txt", "validation", "b" * 120),
+                self._source(root, "c.txt", "test", "c" * 120),
+            ]
+            entries[0]["source_version"] = "REPLACE_WITH_RELEASE"
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps({"sources": entries}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "source_version is still a placeholder"):
+                prepare(manifest_path, root / "out")
+
     def test_rejects_non_https_source_url(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
