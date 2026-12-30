@@ -14,5 +14,5 @@ chat. Never expose the service-role key to client applications.
 
 The model remains unavailable until a valid trained ALPHA-LM checkpoint is
 deployed. The existence of model code does not prove training completion or
-production quality. SQLite remains temporarily only for authentication
-rate-limiting; eliminating that final server-local persistence is outstanding.
+production quality. Authentication rate limits also use a Supabase Postgres RPC. The backend does
+not persist application data in local SQLite.
