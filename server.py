@@ -331,7 +331,11 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
         try:
             user = auth_service.authenticate(self._bearer_token())
             with closing(engine.connect_db()) as db:
-                reply = engine.respond(db, payload["message"], user_id=user["id"])
+                reply = engine.respond(
+                    db, payload["message"], user_id=user["id"],
+                    location=payload.get("location"),
+                    location_consent=payload.get("location_consent") is True,
+                )
         except auth_service.AuthError as error:
             self._send_auth_error(error)
             return
