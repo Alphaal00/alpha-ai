@@ -2,7 +2,7 @@
 from alpha_lm.online_runtime import ModelUnavailable, generate, model_status
 from cloud_memory import CloudMemory, CloudMemoryError
 
-ENGINE_NAME = "ALPHA AI"
+ENGINE_NAME = "ALPHA AI 6.0"
 CORE_NAME = "ALPHA-LM ONLINE VIP"
 CORE_MODE = "ONLINE_NATIVE_MODEL_CLOUD_MEMORY"
 from pathlib import Path
