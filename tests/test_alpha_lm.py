@@ -6,7 +6,22 @@ from pathlib import Path
 from unittest.mock import patch
 
 from alpha_lm.tokenizer import AlphaBPETokenizer, BOS_ID, EOS_ID, VOCAB_SIZE, decode, encode
-from alpha_lm.train import verify_audit
+from alpha_lm.train import resolve_device, verify_audit
+
+
+class GPUSelectionTests(unittest.TestCase):
+    def test_cpu_is_rejected_when_cuda_is_required(self):
+        with patch("alpha_lm.train.torch.cuda.is_available", return_value=False):
+            with self.assertRaisesRegex(RuntimeError, "refusing to fall back to CPU"):
+                resolve_device(require_cuda=True)
+
+    def test_cpu_remains_available_for_explicit_development_runs(self):
+        with patch("alpha_lm.train.torch.cuda.is_available", return_value=False):
+            self.assertEqual(str(resolve_device()), "cpu")
+
+    def test_cuda_device_is_selected_when_available(self):
+        with patch("alpha_lm.train.torch.cuda.is_available", return_value=True):
+            self.assertEqual(str(resolve_device(require_cuda=True)), "cuda")
 
 
 class TokenizerTests(unittest.TestCase):
