@@ -15,7 +15,7 @@ pub unsafe extern "C" fn alpha_core_process(
     output: *mut u8,
     output_capacity: usize,
 ) -> usize {
-    if input.is_null() || input_len == 0 || output.is_null() || input_len > 1_048_576 {
+    if input.is_null() || input_len == 0 || input_len > 1_048_576 || (output.is_null() && output_capacity != 0) {
         return 0;
     }
     let bytes = unsafe { slice::from_raw_parts(input, input_len) };
@@ -25,7 +25,9 @@ pub unsafe extern "C" fn alpha_core_process(
     if output_capacity < required {
         return required;
     }
-    unsafe { std::ptr::copy_nonoverlapping(response.as_ptr(), output, required) };
+    if required > 0 {
+        unsafe { std::ptr::copy_nonoverlapping(response.as_ptr(), output, required) };
+    }
     required
 }
 
@@ -65,4 +67,19 @@ mod tests {
         assert!(required > output.len());
         assert_eq!(output, [0xA5u8]);
     }
+    #[test]
+    fn supports_capacity_query_without_output_buffer() {
+        let input = "سلام".as_bytes();
+        let required = unsafe { alpha_core_process(input.as_ptr(), input.len(), std::ptr::null_mut(), 0) };
+        assert!(required > 0);
+    }
+
+    #[test]
+    fn rejects_invalid_utf8() {
+        let input = [0xFFu8];
+        let mut output = [0u8; 64];
+        let result = unsafe { alpha_core_process(input.as_ptr(), input.len(), output.as_mut_ptr(), output.len()) };
+        assert_eq!(result, 0);
+    }
+
 }
