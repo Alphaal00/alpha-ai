@@ -11,7 +11,7 @@ from .model import ALPHALM, ModelConfig
 from .tokenizer import decode, encode
 
 
-CHECKPOINT_FORMAT = "alpha-lm-v1"
+CHECKPOINT_FORMAT = "alpha-lm-v2"
 
 
 def load_model(checkpoint_path, device="auto"):
@@ -42,7 +42,7 @@ def load_model(checkpoint_path, device="auto"):
 
 
 @torch.inference_mode()
-def generate_text(model, prompt, max_new_tokens=128, temperature=0.8, top_k=40):
+def generate_text(model, prompt, max_new_tokens=128, temperature=0.8, top_k=40, top_p=1.0):
     """Generate UTF-8 text from a prompt using a loaded ALPHA-LM model."""
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("prompt must be a non-empty string")
