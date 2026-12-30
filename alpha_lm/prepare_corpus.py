@@ -48,8 +48,9 @@ def prepare(manifest_path, output_dir):
             "path", "source_url", "source_version", "language", "license",
             "attribution", "sha256", "split", "rights_review_status",
             "rights_evidence_url", "model_training_permission",
-            "commercial_use_permission", "weight_distribution_review_status",
-            "privacy_review_status", "reviewer", "reviewed_at",
+            "commercial_use_permission", "corpus_redistribution_permission",
+            "weight_distribution_review_status", "privacy_review_status",
+            "reviewer", "reviewed_at",
         )
         missing = [key for key in required if not item.get(key)]
         if missing:
@@ -66,6 +67,8 @@ def prepare(manifest_path, output_dir):
             raise ValueError(f"source #{index}: model-training permission is not approved")
         if item["commercial_use_permission"] != "allowed":
             raise ValueError(f"source #{index}: commercial-use permission is not approved")
+        if item["corpus_redistribution_permission"] != "allowed":
+            raise ValueError(f"source #{index}: corpus redistribution permission is not approved")
         if item["weight_distribution_review_status"] != "approved":
             raise ValueError(f"source #{index}: model-weight distribution review is not approved")
         if item["privacy_review_status"] != "passed":
@@ -116,6 +119,7 @@ def prepare(manifest_path, output_dir):
             "rights_evidence_url": evidence_url,
             "model_training_permission": item["model_training_permission"],
             "commercial_use_permission": item["commercial_use_permission"],
+            "corpus_redistribution_permission": item["corpus_redistribution_permission"],
             "weight_distribution_review_status": item["weight_distribution_review_status"],
             "privacy_review_status": item["privacy_review_status"],
             "reviewer": item["reviewer"], "reviewed_at": item["reviewed_at"],
