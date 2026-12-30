@@ -210,8 +210,10 @@ class AlphaMemory:
             if selected:
                 ids = [row[0] for row in selected]
                 db.executemany(
-                    "UPDATE alpha_memories SET access_count = access_count + 1 WHERE id = ?",
-                    [(memory_id,) for memory_id in ids],
+                    """UPDATE alpha_memories
+                       SET access_count = access_count + 1
+                       WHERE id = ? AND user_id = ?""",
+                    [(memory_id, user_id) for memory_id in ids],
                 )
         return [
             {"id": row[0], "content": row[1], "category": row[2],
