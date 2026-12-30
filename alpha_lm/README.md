@@ -1,4 +1,4 @@
-# ALPHA-LM v1
+# ALPHA-LM v2
 
 ALPHA-LM is the first general next-token language-model architecture in the
 ALPHA AI 7.1 development branch. It is a decoder-only causal Transformer with
@@ -9,7 +9,7 @@ next-token objective.
 ## Independence and scope
 
 - Parameters are initialized randomly; no third-party pretrained weights are loaded.
-- The tokenizer is a deterministic UTF-8 byte tokenizer (258 token IDs).
+- The tokenizer is a deterministic UTF-8 byte tokenizer (258 token IDs); this is a temporary low-efficiency choice for Persian and is not the final scalable tokenizer.
 - External teacher/judge calls are optional data-preparation and evaluation tools only.
 - The ALPHA inference path does not call an external AI API or hosted provider.
 - The model is a foundation implementation, not a trained or validated frontier model.
