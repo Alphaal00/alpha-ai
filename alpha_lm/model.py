@@ -1,9 +1,8 @@
-"""ALPHA-LM v2: an original decoder-only Transformer language model.
+"""ALPHA-LM v2: ALPHA-native decoder-only Transformer with incremental KV cache.
 
-The architecture uses pre-RMSNorm, rotary position embeddings (RoPE),
-grouped-query causal attention, SwiGLU feed-forward blocks, and tied token
-embeddings. Parameters are initialized from scratch; no external model weights
-or inference APIs are used.
+Architecture: pre-RMSNorm, RoPE, grouped-query causal attention and SwiGLU.
+All parameters are initialized from scratch. KV caching changes inference
+efficiency only; it does not introduce external weights or inference services.
 """
 from dataclasses import asdict, dataclass
 import math
@@ -30,10 +29,7 @@ class ModelConfig:
 
     def validate(self):
         if self.vocab_size < BASE_VOCAB_SIZE:
-            raise ValueError(
-                f"vocab_size must be at least {BASE_VOCAB_SIZE} "
-                "for the ALPHA byte-fallback tokenizer"
-            )
+            raise ValueError(f"vocab_size must be at least {BASE_VOCAB_SIZE}")
         if self.context_length < 8:
             raise ValueError("context_length must be at least 8")
         if self.d_model < 8 or self.n_heads < 1 or self.d_model % self.n_heads:
@@ -62,13 +58,16 @@ class RMSNorm(nn.Module):
         return normalized * self.weight
 
 
-def apply_rope(q, k, theta):
-    """Apply rotary position embeddings to [batch, heads, time, head_dim]."""
+def apply_rope(q, k, theta, position_offset=0):
+    """Apply RoPE to query/key tensors [batch, heads, time, head_dim]."""
     length, dim = q.size(-2), q.size(-1)
     inv_freq = 1.0 / (
         theta ** (torch.arange(0, dim, 2, device=q.device, dtype=torch.float32) / dim)
     )
-    positions = torch.arange(length, device=q.device, dtype=torch.float32)
+    positions = torch.arange(
+        position_offset, position_offset + length,
+        device=q.device, dtype=torch.float32,
+    )
     frequencies = torch.outer(positions, inv_freq)
     angles = torch.cat((frequencies, frequencies), dim=-1)
     cos = angles.cos().to(dtype=q.dtype)[None, None, :, :]
@@ -95,22 +94,38 @@ class CausalSelfAttention(nn.Module):
         self.v_proj = nn.Linear(config.d_model, self.n_kv_heads * self.head_dim, bias=False)
         self.out_proj = nn.Linear(config.d_model, config.d_model, bias=False)
 
-    def forward(self, x):
+    def forward(self, x, past_key_value=None, use_cache=False):
         batch, length, _ = x.shape
+        past_length = 0 if past_key_value is None else past_key_value[0].size(-2)
+        if past_length and length != 1:
+            raise ValueError("cached decoding accepts exactly one new token")
         q = self.q_proj(x).view(batch, length, self.n_heads, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(batch, length, self.n_kv_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(batch, length, self.n_kv_heads, self.head_dim).transpose(1, 2)
-        q, k = apply_rope(q, k, self.rope_theta)
+        q, k = apply_rope(q, k, self.rope_theta, position_offset=past_length)
+
+        if past_key_value is not None:
+            past_k, past_v = past_key_value
+            k = torch.cat((past_k, k), dim=-2)
+            v = torch.cat((past_v, v), dim=-2)
+        present = (k, v) if use_cache else None
+
         if self.n_kv_heads != self.n_heads:
             repeats = self.n_heads // self.n_kv_heads
-            k = k.repeat_interleave(repeats, dim=1)
-            v = v.repeat_interleave(repeats, dim=1)
+            attention_k = k.repeat_interleave(repeats, dim=1)
+            attention_v = v.repeat_interleave(repeats, dim=1)
+        else:
+            attention_k, attention_v = k, v
+
+        # With a one-token cache step, every cached key is in the past and
+        # therefore visible. For a full prefill, use the standard causal mask.
         output = F.scaled_dot_product_attention(
-            q, k, v, dropout_p=self.dropout if self.training else 0.0,
-            is_causal=True,
+            q, attention_k, attention_v,
+            dropout_p=self.dropout if self.training else 0.0,
+            is_causal=(past_length == 0),
         )
         output = output.transpose(1, 2).contiguous().view(batch, length, -1)
-        return self.out_proj(output)
+        return self.out_proj(output), present
 
 
 class SwiGLU(nn.Module):
@@ -134,13 +149,18 @@ class TransformerBlock(nn.Module):
         self.ffn_norm = RMSNorm(config.d_model, config.norm_eps)
         self.mlp = SwiGLU(config.d_model, config.ffn_multiplier, config.dropout)
 
-    def forward(self, x):
-        x = x + self.attention(self.attention_norm(x))
-        return x + self.mlp(self.ffn_norm(x))
+    def forward(self, x, past_key_value=None, use_cache=False):
+        attention_output, present = self.attention(
+            self.attention_norm(x), past_key_value=past_key_value,
+            use_cache=use_cache,
+        )
+        x = x + attention_output
+        x = x + self.mlp(self.ffn_norm(x))
+        return x, present
 
 
 class ALPHALM(nn.Module):
-    """Autoregressive ALPHA-native model predicting the next token."""
+    """Autoregressive ALPHA-native model with optional incremental KV caching."""
 
     def __init__(self, config=None):
         super().__init__()
@@ -165,7 +185,7 @@ class ALPHALM(nn.Module):
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
-    def forward(self, input_ids, targets=None):
+    def forward(self, input_ids, targets=None, past_key_values=None, use_cache=False):
         if input_ids.ndim != 2:
             raise ValueError("input_ids must have shape [batch, sequence]")
         if input_ids.size(1) > self.config.context_length:
@@ -174,9 +194,24 @@ class ALPHALM(nn.Module):
             int(input_ids.min()) < 0 or int(input_ids.max()) >= self.config.vocab_size
         ):
             raise ValueError("input token ID is outside the vocabulary")
+        if past_key_values is not None:
+            if len(past_key_values) != len(self.blocks):
+                raise ValueError("past_key_values must contain one entry per layer")
+            if input_ids.size(1) != 1:
+                raise ValueError("cached decoding accepts exactly one new token")
+            cache_length = past_key_values[0][0].size(-2)
+            if cache_length >= self.config.context_length:
+                raise ValueError("KV cache is full; rebuild from the latest context")
+        elif use_cache and input_ids.size(1) > self.config.context_length:
+            raise ValueError("prefill exceeds configured context_length")
+
         x = self.token_embedding(input_ids)
-        for block in self.blocks:
-            x = block(x)
+        presents = [] if use_cache else None
+        for index, block in enumerate(self.blocks):
+            past = None if past_key_values is None else past_key_values[index]
+            x, present = block(x, past_key_value=past, use_cache=use_cache)
+            if use_cache:
+                presents.append(present)
         logits = self.output(self.final_norm(x))
         loss = None
         if targets is not None:
@@ -186,6 +221,8 @@ class ALPHALM(nn.Module):
                 logits.reshape(-1, logits.size(-1)), targets.reshape(-1),
                 ignore_index=-100,
             )
+        if use_cache:
+            return logits, loss, tuple(presents)
         return logits, loss
 
     @torch.no_grad()
@@ -197,12 +234,14 @@ class ALPHALM(nn.Module):
             raise ValueError("max_new_tokens cannot be negative")
         if not 0 < top_p <= 1:
             raise ValueError("top_p must be in (0, 1]")
+        if input_ids.ndim != 2 or input_ids.size(1) < 1:
+            raise ValueError("input_ids must contain a non-empty prompt")
         was_training = self.training
         self.eval()
         try:
+            input_ids = input_ids[:, -self.config.context_length:]
+            logits, _, cache = self(input_ids, use_cache=True)
             for _ in range(max_new_tokens):
-                context = input_ids[:, -self.config.context_length:]
-                logits, _ = self(context)
                 scores = logits[:, -1, :] / temperature
                 if top_k and top_k > 0:
                     k = min(int(top_k), scores.size(-1))
@@ -220,6 +259,12 @@ class ALPHALM(nn.Module):
                 input_ids = torch.cat((input_ids, next_id), dim=1)
                 if bool(torch.all(next_id == EOS_ID)):
                     break
+                if cache[0][0].size(-2) >= self.config.context_length:
+                    # Re-prefill the rolling context to keep positional indices bounded.
+                    context = input_ids[:, -self.config.context_length:]
+                    logits, _, cache = self(context, use_cache=True)
+                else:
+                    logits, _, cache = self(next_id, past_key_values=cache, use_cache=True)
             return input_ids
         finally:
             self.train(was_training)
