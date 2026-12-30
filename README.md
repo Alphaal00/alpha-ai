@@ -35,9 +35,8 @@ security checks, load tests and production deployment verification are still
 required before a VIP release claim.
 
 ## Remaining infrastructure work
-SQLite is no longer used for chat history or AI memory. The existing
-authentication rate-limit subsystem still has a temporary SQLite dependency;
-moving that subsystem to managed cloud rate limiting is still required for
-complete removal of local server persistence.
+All AI conversation, saved memory, and authentication rate-limit persistence is
+managed in Supabase Postgres. The backend no longer opens a local SQLite
+database for application data.
 
 See `README_VIP_ONLINE.md` for architecture and deployment requirements.
