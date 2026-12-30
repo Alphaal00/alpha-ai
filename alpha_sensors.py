@@ -99,6 +99,40 @@ def sense_public_web(query: str, search_provider: Callable[[str], str]) -> Senso
     return _reading("public_web", "search_results", "untrusted_external", result[:MAX_WEB_RESULT])
 
 
+
+def sense_gps_location(location: dict, *, consent: bool = False) -> SensorReading:
+    """Observe one user-shared GPS fix; never request, persist, or track location.
+
+    The Android client must obtain OS permission and send coordinates only after
+    the user explicitly enables location sharing for the current request.
+    """
+    if consent is not True:
+        raise PermissionError("اشتراک‌گذاری موقعیت برای این درخواست فعال نشده است.")
+    if not isinstance(location, dict):
+        raise TypeError("GPS location must be an object")
+    try:
+        latitude = float(location["latitude"])
+        longitude = float(location["longitude"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError("مختصات GPS معتبر نیست.") from error
+    if not (-90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0):
+        raise ValueError("مختصات GPS خارج از محدودهٔ معتبر است.")
+    accuracy = location.get("accuracy_m")
+    if accuracy is not None:
+        try:
+            accuracy = float(accuracy)
+        except (TypeError, ValueError) as error:
+            raise ValueError("دقت GPS معتبر نیست.") from error
+        if not (0.0 <= accuracy <= 100000.0):
+            raise ValueError("دقت GPS خارج از محدودهٔ معتبر است.")
+    # Limit precision to roughly meter-level; never include altitude, device ID,
+    # raw provider metadata, or any other location history.
+    content = f"latitude={latitude:.5f}; longitude={longitude:.5f}"
+    if accuracy is not None:
+        content += f"; accuracy_m={accuracy:.1f}"
+    return _reading("gps_location", "current_location", "user_consented_sensitive", content)
+
+
 def render_observations(readings) -> str:
     """Render sensor readings with explicit source and trust labels."""
     if not isinstance(readings, (list, tuple)):
