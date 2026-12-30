@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import engine
+import learning_service
 import auth_service
 import email_hook
 
@@ -288,6 +289,35 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
                 self._send_auth_error(error)
             except sqlite3.Error:
                 self._send_json(500, {"error": "Could not access authentication storage."})
+            return
+        if path in ("/learn/lesson", "/learn/assess", "/learn/progress"):
+            payload = self._read_json_body()
+            if payload is None:
+                return
+            try:
+                user = auth_service.authenticate(self._bearer_token())
+                user_id = user["id"]
+                if path == "/learn/lesson":
+                    result = learning_service.create_lesson(
+                        user_id, payload.get("topic"), payload.get("level"),
+                        payload.get("known_points", ())
+                    )
+                elif path == "/learn/assess":
+                    result = learning_service.assess(
+                        user_id, payload.get("topic"), payload.get("answers"),
+                        payload.get("answer_key")
+                    )
+                else:
+                    result = {"progress": learning_service.get_progress(
+                        user_id, payload.get("topic")
+                    )}
+                self._send_json(200, result)
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except ValueError as error:
+                self._send_json(400, {"error": str(error)})
+            except sqlite3.Error:
+                self._send_json(500, {"error": "Could not access learning progress."})
             return
         if path != "/chat":
             self._send_json(404, {"error": "Not found."})
