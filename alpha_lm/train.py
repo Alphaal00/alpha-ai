@@ -63,6 +63,17 @@ def sample_batch(stream, batch_size, context_length, device):
     return x.to(device), y.to(device)
 
 
+def resolve_device(require_cuda=False):
+    """Select the execution device and optionally fail closed without a GPU."""
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if require_cuda:
+        raise RuntimeError(
+            "CUDA GPU is required for this run; refusing to fall back to CPU."
+        )
+    return torch.device("cpu")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Train audited ALPHA-LM v2 from scratch")
     parser.add_argument("--corpus", required=True, help="Audited train.txt")
@@ -81,10 +92,15 @@ def main():
     parser.add_argument("--seed", type=int, default=2027)
     parser.add_argument("--vocab-size", type=int, default=2048)
     parser.add_argument("--min-token-frequency", type=int, default=2)
+    parser.add_argument(
+        "--require-cuda", action="store_true",
+        help="Fail unless a CUDA GPU is available; never fall back to CPU.",
+    )
     args = parser.parse_args()
     if args.steps < 1 or args.batch_size < 1:
         parser.error("steps and batch-size must be positive")
 
+    device = resolve_device(require_cuda=args.require_cuda)
     corpus_hashes = verify_audit(
         args.corpus_audit, args.corpus, args.validation_corpus, args.test_corpus
     )
@@ -104,7 +120,6 @@ def main():
     if validation_stream.numel() <= args.context_length + 1:
         raise ValueError("validation corpus is too short for context_length")
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
     config = ModelConfig(
         vocab_size=tokenizer.vocab_size,
         context_length=args.context_length,
@@ -135,7 +150,7 @@ def main():
                 "step": step,
                 "train_loss": round(float(loss.item()), 5),
                 "validation_loss": round(float(validation_loss.item()), 5),
-                "device": device,
+                "device": str(device),
             }))
             model.train()
 
@@ -157,6 +172,9 @@ def main():
             "initialization": "random",
             "pretrained_weights": False,
             "test_split_used_for_training": False,
+            "device": str(device),
+            "gpu_name": torch.cuda.get_device_name(0) if device.type == "cuda" else None,
+            "cuda_version": torch.version.cuda if device.type == "cuda" else None,
         },
     }, output)
     print(f"saved={output} parameters={model.parameter_count()} device={device}")
