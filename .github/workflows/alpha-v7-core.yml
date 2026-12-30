@@ -1,0 +1,26 @@
+name: ALPHA AI 7 shared core validation
+
+on:
+  push:
+    branches:
+      - alpha-v7-foundation
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  rust-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Test shared core
+        working-directory: core/alpha-core
+        run: cargo test --locked
+      - name: Build release libraries
+        working-directory: core/alpha-core
+        run: cargo build --release --locked
