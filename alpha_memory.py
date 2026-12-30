@@ -11,7 +11,7 @@ from pathlib import Path
 DEFAULT_DB = Path(__file__).with_name("alpha_memory.db")
 TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 SENSITIVE_RE = re.compile(
-    r"(password|passwd|secret|api.?key|token|رمز عبور|گذرواژه|کلید خصوصی|"
+    r"(password|passwd|secret|\bapi.?key\b|\btoken\b|رمز عبور|گذرواژه|کلید خصوصی|"
     r"بیماری|دارو|تشخیص پزشکی|سلامت روان|مذهب|دین|گرایش جنسی|رابطه جنسی|"
     r"قومیت|نژاد|عضویت سیاسی|حزب سیاسی|سابقه کیفری)",
     re.IGNORECASE,
@@ -189,9 +189,13 @@ class AlphaMemory:
             else:
                 query_tokens = _tokens(query)
                 scored = []
+                category_aliases = {
+                    "project": "پروژه", "preference": "ترجیح",
+                    "goal": "هدف", "work": "کار",
+                }
                 for row in rows:
-                    content_tokens = _tokens(row[1])
-                    key_tokens = _tokens(row[2] + " " + (row[1] or ""))
+                    searchable = row[1] + " " + row[2] + " " + category_aliases.get(row[2], "")
+                    content_tokens = _tokens(searchable)
                     overlap = len(query_tokens & content_tokens)
                     if not overlap:
                         continue
