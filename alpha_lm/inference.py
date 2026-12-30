@@ -1,4 +1,4 @@
-"""Safe checkpoint loading and text generation for ALPHA-LM v1.
+"""Safe checkpoint loading and text generation for ALPHA-LM v2.
 
 Only project-native checkpoints are supported. No remote inference or external
 model provider is used.
