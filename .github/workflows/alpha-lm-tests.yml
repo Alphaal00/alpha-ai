@@ -25,4 +25,4 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Compile Python sources
         run: |
-          python -m py_compile neural_core.py engine.py online_layer.py server.py alpha_lm/__init__.py alpha_lm/tokenizer.py alpha_lm/model.py alpha_lm/train.py alpha_lm/inference.py alpha_lm/teacher.py alpha_lm/distillation.py alpha_lm/distill_train.py alpha_lm/evaluate.py
+          python -m py_compile alpha_memory.py neural_core.py engine.py online_layer.py server.py alpha_lm/__init__.py alpha_lm/tokenizer.py alpha_lm/model.py alpha_lm/train.py alpha_lm/inference.py alpha_lm/teacher.py alpha_lm/distillation.py alpha_lm/distill_train.py alpha_lm/evaluate.py
