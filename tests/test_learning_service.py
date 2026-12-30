@@ -1,0 +1,48 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import learning_service
+
+
+class LearningServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.db = Path(self.temp.name) / "alpha-test.sqlite3"
+        self.store_patch = patch.object(
+            learning_service, "_store",
+            return_value=learning_service.LearningProgress(self.db)
+        )
+        self.store_patch.start()
+
+    def tearDown(self):
+        self.store_patch.stop()
+        self.temp.cleanup()
+
+    def test_first_lesson_defaults_to_beginner(self):
+        lesson = learning_service.create_lesson("user-1", "ریاضی")
+        self.assertEqual(lesson["level"], "beginner")
+        self.assertEqual(lesson["topic"], "ریاضی")
+
+    def test_assessment_is_saved_and_changes_level(self):
+        result = learning_service.assess(
+            "user-1", "ریاضی", ["الف", "ب", "ج", "د"], ["الف", "ب", "ج", "د"]
+        )
+        self.assertEqual(result["mastery"], "proficient")
+        self.assertEqual(result["next_lesson_level"], "advanced")
+        progress = learning_service.get_progress("user-1", "ریاضی")
+        self.assertEqual(progress["attempts"], 1)
+        self.assertEqual(progress["best_score"], 1.0)
+
+    def test_user_progress_is_isolated(self):
+        learning_service.assess("user-1", "ریاضی", ["x"], ["x"])
+        self.assertIsNone(learning_service.get_progress("user-2", "ریاضی"))
+
+    def test_invalid_assessment_rejected(self):
+        with self.assertRaises(ValueError):
+            learning_service.assess("user-1", "ریاضی", "x", ["x"])
+
+
+if __name__ == "__main__":
+    unittest.main()
