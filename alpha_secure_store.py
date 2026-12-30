@@ -9,7 +9,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from alpha_crypto import decrypt_text, encrypt_text, AlphaCryptoError
 
 
 class SecureStoreError(RuntimeError):
@@ -55,6 +54,7 @@ def _request(method, token, query="", payload=None):
 def save_memory(user_id, access_token, content, category="general"):
     if not isinstance(content, str) or not content.strip():
         raise ValueError("Memory content must be a non-empty string.")
+    from alpha_crypto import encrypt_text
     ciphertext, nonce, version = encrypt_text(
         content.strip(), user_id=user_id, record_type="memory"
     )
@@ -77,10 +77,12 @@ def list_memories(user_id, access_token, limit=50):
     query = urllib.parse.urlencode({
         "select": "id,ciphertext,nonce,key_version,metadata,created_at",
         "record_type": "eq.memory",
+        "user_id": "eq." + user_id,
         "order": "created_at.desc",
         "limit": str(limit),
     })
     rows = _request("GET", access_token, query=query)
+    from alpha_crypto import decrypt_text, AlphaCryptoError
     result = []
     for row in rows:
         try:
@@ -101,12 +103,13 @@ def list_memories(user_id, access_token, limit=50):
     return result
 
 
-def delete_memory(memory_id, access_token):
+def delete_memory(memory_id, user_id, access_token):
     if not isinstance(memory_id, str) or not memory_id:
         raise ValueError("A memory record id is required.")
     query = urllib.parse.urlencode({
         "id": "eq." + memory_id,
         "record_type": "eq.memory",
+        "user_id": "eq." + user_id,
         "select": "id",
     })
     rows = _request("DELETE", access_token, query=query)
