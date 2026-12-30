@@ -8,7 +8,7 @@ from pathlib import Path
 import torch
 
 from .model import ALPHALM, ModelConfig
-from .tokenizer import decode, encode
+from .tokenizer import AlphaBPETokenizer, decode, encode
 
 
 CHECKPOINT_FORMAT = "alpha-lm-v2"
@@ -60,4 +60,4 @@ def generate_text(model, prompt, max_new_tokens=128, temperature=0.8, top_k=40, 
         temperature=temperature,
         top_k=top_k, top_p=top_p,
     )
-    return decode(output_ids[0].tolist())
+    return (tokenizer.decode(output_ids[0].tolist())\n            if tokenizer is not None else decode(output_ids[0].tolist()))
