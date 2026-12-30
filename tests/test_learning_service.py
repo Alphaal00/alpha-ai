@@ -25,23 +25,28 @@ class LearningServiceTests(unittest.TestCase):
         self.assertEqual(lesson["level"], "beginner")
         self.assertEqual(lesson["topic"], "ریاضی")
 
+    def test_quiz_hides_answer_key(self):
+        quiz = learning_service.get_quiz("math-basics-fa-01")
+        self.assertEqual(len(quiz["questions"]), 3)
+        self.assertNotIn("answer_key", quiz)
+
     def test_assessment_is_saved_and_changes_level(self):
         result = learning_service.assess(
-            "user-1", "ریاضی", ["الف", "ب", "ج", "د"], ["الف", "ب", "ج", "د"]
+            "user-1", "math-basics-fa-01", ["۵", "۸", "۸"]
         )
         self.assertEqual(result["mastery"], "proficient")
         self.assertEqual(result["next_lesson_level"], "advanced")
-        progress = learning_service.get_progress("user-1", "ریاضی")
+        progress = learning_service.get_progress("user-1", "ریاضی پایه")
         self.assertEqual(progress["attempts"], 1)
         self.assertEqual(progress["best_score"], 1.0)
 
     def test_user_progress_is_isolated(self):
-        learning_service.assess("user-1", "ریاضی", ["x"], ["x"])
-        self.assertIsNone(learning_service.get_progress("user-2", "ریاضی"))
+        learning_service.assess("user-1", "math-basics-fa-01", ["۵", "۸", "۸"])
+        self.assertIsNone(learning_service.get_progress("user-2", "ریاضی پایه"))
 
-    def test_invalid_assessment_rejected(self):
+    def test_invalid_quiz_rejected(self):
         with self.assertRaises(ValueError):
-            learning_service.assess("user-1", "ریاضی", "x", ["x"])
+            learning_service.assess("user-1", "unknown", [])
 
 
 if __name__ == "__main__":
