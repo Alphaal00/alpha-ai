@@ -218,7 +218,7 @@ class HeldOutEvaluationTests(unittest.TestCase):
                 checkpoint, test_path, audit_path,
                 output_path=report_path, device="cpu"
             )
-            self.assertTrue(report_path.read_bytes().endswith(b"\\n"))
+            self.assertTrue(report_path.read_bytes().endswith(b"\n"))
             self.assertEqual(json.loads(report_path.read_text(encoding="utf-8"))["format"],
                              "alpha-lm-test-evaluation-v1")
             self.assertEqual(report["evaluation_split"], "test")
