@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from alpha_lm.tokenizer import AlphaBPETokenizer, BOS_ID, EOS_ID, VOCAB_SIZE, decode, encode
+from alpha_lm.train import split_corpus
 
 
 class TokenizerTests(unittest.TestCase):
@@ -28,6 +29,22 @@ class TokenizerTests(unittest.TestCase):
         tokenizer = AlphaBPETokenizer.train(["سلام سلام"], vocab_size=280)
         restored = AlphaBPETokenizer.from_dict(tokenizer.to_dict())
         self.assertEqual(restored.decode(restored.encode("سلام")), "سلام")
+
+    def test_bpe_round_trip_across_scripts_and_emoji(self):
+        training = "سلام مرحبا नमस्ते 你好 hello Привет 🌍"
+        tokenizer = AlphaBPETokenizer.train([training], vocab_size=420)
+        sample = "سلام مرحبا नमस्ते 你好 hello Привет 🌍 unseen 🧠"
+        self.assertEqual(tokenizer.decode(tokenizer.encode(sample)), sample)
+
+    def test_corpus_split_is_ordered_and_disjoint(self):
+        training, validation = split_corpus("a" * 1000, validation_fraction=0.1)
+        self.assertEqual(training + validation, "a" * 1000)
+        self.assertEqual(len(training), 900)
+        self.assertEqual(len(validation), 100)
+
+    def test_corpus_split_rejects_invalid_fraction(self):
+        with self.assertRaises(ValueError):
+            split_corpus("some text", validation_fraction=0.5)
 
 
 try:
