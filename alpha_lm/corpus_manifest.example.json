@@ -3,6 +3,7 @@
     {
       "path": "sources/train-example.txt",
       "source_url": "https://example.org/source/train",
+      "source_version": "REPLACE_WITH_IMMUTABLE_RELEASE_OR_REVISION",
       "language": "fa",
       "license": "CC0-1.0",
       "attribution": "PLACEHOLDER: replace with verified author/title and attribution",
@@ -10,6 +11,9 @@
       "split": "train",
       "rights_review_status": "pending",
       "rights_evidence_url": "https://example.org/source/license",
+      "model_training_permission": "pending",
+      "commercial_use_permission": "pending",
+      "weight_distribution_review_status": "pending",
       "privacy_review_status": "pending",
       "reviewer": "PENDING_REVIEW",
       "reviewed_at": "YYYY-MM-DD"
@@ -17,6 +21,7 @@
     {
       "path": "sources/validation-example.txt",
       "source_url": "https://example.org/source/validation",
+      "source_version": "REPLACE_WITH_IMMUTABLE_RELEASE_OR_REVISION",
       "language": "en",
       "license": "CC0-1.0",
       "attribution": "PLACEHOLDER: replace with verified author/title and attribution",
@@ -24,6 +29,9 @@
       "split": "validation",
       "rights_review_status": "pending",
       "rights_evidence_url": "https://example.org/source/license",
+      "model_training_permission": "pending",
+      "commercial_use_permission": "pending",
+      "weight_distribution_review_status": "pending",
       "privacy_review_status": "pending",
       "reviewer": "PENDING_REVIEW",
       "reviewed_at": "YYYY-MM-DD"
@@ -31,6 +39,7 @@
     {
       "path": "sources/test-example.txt",
       "source_url": "https://example.org/source/test",
+      "source_version": "REPLACE_WITH_IMMUTABLE_RELEASE_OR_REVISION",
       "language": "fa",
       "license": "CC0-1.0",
       "attribution": "PLACEHOLDER: replace with verified author/title and attribution",
@@ -38,6 +47,9 @@
       "split": "test",
       "rights_review_status": "pending",
       "rights_evidence_url": "https://example.org/source/license",
+      "model_training_permission": "pending",
+      "commercial_use_permission": "pending",
+      "weight_distribution_review_status": "pending",
       "privacy_review_status": "pending",
       "reviewer": "PENDING_REVIEW",
       "reviewed_at": "YYYY-MM-DD"
