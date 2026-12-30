@@ -98,8 +98,10 @@ python -m alpha_lm.distill_train \
 For a first smoke test only, omit init-checkpoint; the student then starts
 from random initialization. This is supervised response training, not a
 substitute for large-scale next-token pretraining. The training code masks
-prompt tokens from the loss and learns on teacher response tokens plus EOS.
-Only ALPHA-native checkpoint weights or random initialization are accepted.
+prompt tokens from the loss and learns on teacher response tokens plus EOS. Long
+examples are split into disjoint context windows so each response token is
+counted once. Only ALPHA-native checkpoint weights or random initialization
+are accepted.
 
 ### 5. Evaluate on separate held-out data
 
