@@ -169,8 +169,8 @@ def evaluate(seed=23, epochs=180):
     """Evaluate on a deterministic held-out split not used for gradient updates."""
     shuffled = list(TRAINING)
     random.Random(seed).shuffle(shuffled)
-    validation = shuffled[::5]
-    training = shuffled[1:]
+    validation = [item for index, item in enumerate(shuffled) if index % 5 == 0]
+    training = [item for index, item in enumerate(shuffled) if index % 5 != 0]
     model = train(seed=seed, epochs=epochs, examples=training)
     correct = 0
     per_label = {label: {"correct": 0, "total": 0} for label in LABELS}
