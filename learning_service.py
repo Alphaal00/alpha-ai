@@ -1,8 +1,10 @@
 """Authenticated teacher-centered learning service backed by ALPHA SQLite memory."""
-from alpha_teacher import LearningProgress, build_lesson, evaluate_quiz
+from alpha_teacher import (
+    LearningProgress, build_lesson, build_teaching_material, evaluate_quiz
+)
 import engine
 
-# Small verified starter quiz bank. Answers are kept on the server, not sent by clients.
+# Reviewed starter questions. Correct answers remain on the server.
 QUIZZES = {
     "math-basics-fa-01": {
         "topic": "ریاضی پایه",
@@ -13,6 +15,26 @@ QUIZZES = {
             {"question": "۴ + ۴ چند می‌شود؟", "choices": ["۶", "۷", "۸"]}
         ],
         "answer_key": ["۵", "۸", "۸"]
+    },
+    "math-multiplication-fa-01": {
+        "topic": "ضرب",
+        "title": "تمرین مفهوم ضرب",
+        "questions": [
+            {"question": "۳ گروه ۴تایی چند عضو دارند؟", "choices": ["۷", "۱۲", "۹"]},
+            {"question": "۵ × ۲ چند می‌شود؟", "choices": ["۱۰", "۷", "۱۲"]},
+            {"question": "۴ + ۴ + ۴ برابر کدام ضرب است؟", "choices": ["۲ × ۴", "۳ × ۴", "۴ × ۴"]}
+        ],
+        "answer_key": ["۱۲", "۱۰", "۳ × ۴"]
+    },
+    "math-subtraction-fa-01": {
+        "topic": "تفریق",
+        "title": "تمرین باقی‌مانده",
+        "questions": [
+            {"question": "۷ − ۲ چند می‌شود؟", "choices": ["۵", "۹", "۴"]},
+            {"question": "۹ − ۴ چند می‌شود؟", "choices": ["۶", "۵", "۴"]},
+            {"question": "از ۸، سه واحد کم کنیم چه می‌ماند؟", "choices": ["۶", "۵", "۴"]}
+        ],
+        "answer_key": ["۵", "۵", "۵"]
     }
 }
 
@@ -40,7 +62,16 @@ def create_lesson(user_id, topic, level=None, known_points=()):
         level = _level_from_progress(_store().get(user_id, topic))
     lesson = build_lesson(topic, level, known_points)
     lesson["progress"] = _store().get(user_id, topic)
-    lesson["next_step"] = "برای تمرین نمونه، شناسه math-basics-fa-01 را در بخش آزمون باز کن."
+    lesson["teaching_material"] = build_teaching_material(topic, level)
+    lesson["available_quizzes"] = [
+        quiz_id for quiz_id, quiz in QUIZZES.items()
+        if quiz["topic"] == topic
+    ]
+    lesson["next_step"] = (
+        "پس از مطالعه، یکی از آزمون‌های مرتبط را انجام بده."
+        if lesson["available_quizzes"]
+        else "برای این موضوع هنوز آزمون آماده‌ای وجود ندارد."
+    )
     return lesson
 
 
