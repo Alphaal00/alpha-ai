@@ -164,14 +164,18 @@ print(answer)
 ```
 
 The loader validates the checkpoint format and uses PyTorch's
-weights_only=True loading mode. The tokenizer is byte-level and inefficient
-for Persian; this is a known limitation to address before scaling training.
+weights_only=True loading mode. Current checkpoints use ALPHA's corpus-trained
+byte-fallback BPE tokenizer. Its multilingual coverage is lossless at the UTF-8
+byte level, but compression quality and language fairness still require
+large, representative corpus benchmarks.
 
 
 ## Alpha BPE training
 
-The pretraining command learns the tokenizer from the same lawful, owner-provided
-corpus before initializing the model vocabulary. Example:
+The pretraining command first holds out the final 5% of the corpus, then learns
+the tokenizer from the training portion only. The held-out validation text is
+encoded with that tokenizer and is not used to fit vocabulary merges or model
+parameters. Example:
 
 ```bash
 python -m alpha_lm.train --corpus data/alpha_fa.txt --output artifacts/alpha-lm.pt --vocab-size 2048
