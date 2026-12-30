@@ -6,6 +6,8 @@ runtime dependency. It is an initial symbolic core, not a trained neural LM.
 import sqlite3
 from pathlib import Path
 
+from alpha_memory import AlphaMemory
+
 ENGINE_NAME = "ALPHA AI 6.0"
 CORE_NAME = "ALPHA CORE 6.0 OFFLINE"
 CORE_MODE = "OFFLINE_SYMBOLIC"
@@ -89,15 +91,34 @@ def _local_reply(db, message, user_id):
         return _status(db, user_id)
 
     if clean in {"حافظه", "memory", "/memory"}:
-        rows = db.execute(
+        memories = AlphaMemory(DATABASE_PATH).recall(user_id=user_id, limit=10)
+        notes = db.execute(
             "SELECT content FROM notes WHERE user_id = ? ORDER BY id DESC LIMIT 10",
             (user_id,),
         ).fetchall()
-        if not rows:
-            return "هنوز یادداشتی در حافظه محلی ثبت نشده است."
-        return "یادداشت‌های ذخیره‌شده:\n" + "\n".join(
-            f"{i}. {row[0]}" for i, row in enumerate(rows, 1)
+        if not memories and not notes:
+            return "حافظه اختصاصی ALPHA هنوز اطلاعاتی برای این کاربر ندارد."
+        lines = ["حافظه اختصاصی ALPHA:"]
+        lines.extend(
+            "{}. [{}] {}".format(i, item["category"], item["content"])
+            for i, item in enumerate(memories, 1)
         )
+        if notes:
+            lines.append("یادداشت‌های قدیمی:")
+            lines.extend("{}. {}".format(i, row[0]) for i, row in enumerate(notes, 1))
+        return "\n".join(lines)
+
+    for prefix in ("یادبگیر ", "به خاطر بسپار ", "remember "):
+        if clean.startswith(prefix):
+            value = message.strip()[len(prefix):].strip()
+            if not value:
+                return "متن حافظه خالی است."
+            AlphaMemory(DATABASE_PATH).remember(value, user_id=user_id)
+            return "این اطلاعات در حافظه اختصاصی ALPHA ذخیره شد."
+
+    if clean in {"فراموش کن همه", "پاک کردن حافظه", "/memory/clear"}:
+        removed = AlphaMemory(DATABASE_PATH).forget_all(user_id=user_id)
+        return "{} مورد از حافظه اختصاصی این کاربر پاک شد.".format(removed)
 
     for prefix in ("یادداشت ", "note "):
         if clean.startswith(prefix):
