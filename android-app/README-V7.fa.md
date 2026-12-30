@@ -1,8 +1,8 @@
 # اتصال واقعی اندروید به ALPHA CORE 7
 
-نسخه توسعه‌ای شاخه `alpha-v7-foundation` از همان کتابخانه Rust مشترک استفاده می‌کند. مسیر فراخوانی:
+نسخه توسعه‌ای شاخه `alpha-v7-foundation` از همان منطق Rust مشترک استفاده می‌کند. مسیر فراخوانی:
 
-`MainActivity → LocalCore → NativeAlphaCore (Java) → alpha_jni (JNI/C++) → libalpha_core.so (Rust)`
+`MainActivity → LocalCore → NativeAlphaCore (Java) → alpha_jni (JNI/C++) → libalpha_core_android.so (Rust)`
 
 ## ساخت کتابخانه بومی برای ABIها
 
@@ -11,7 +11,7 @@
 از ریشه مخزن:
 
 ```sh
-cd core/alpha-core
+cd core/alpha-android-ffi
 cargo ndk -t armeabi-v7a -t arm64-v8a -t x86 -t x86_64 \
   -o ../../android-app/app/src/main/jniLibs --platform 23 build --release --locked
 cd ../../android-app
