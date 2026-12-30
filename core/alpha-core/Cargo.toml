@@ -1,0 +1,16 @@
+[package]
+name = "alpha-core"
+version = "7.0.0"
+edition = "2021"
+license = "MIT"
+description = "Portable, offline-first ALPHA CORE shared engine"
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
