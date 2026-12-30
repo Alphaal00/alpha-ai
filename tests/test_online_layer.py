@@ -31,15 +31,39 @@ class OnlineLayerTests(unittest.TestCase):
             with self.assertRaises(online_layer.OnlineLayerError):
                 online_layer.search_web("test")
 
-    def test_engine_keeps_local_core_and_uses_online_layer_only_for_explicit_search(self):
+    def test_engine_uses_only_alpha_lm_generation(self):
         db = sqlite3.connect(":memory:")
         try:
-            local_reply = engine.respond(db, "سلام", user_id="test")
-            self.assertIn("ALPHA CORE", local_reply)
-            with patch("online_layer.search_web", return_value="نتیجه وب") as search:
-                online_reply = engine.respond(db, "جستجو: آب و هوا", user_id="test")
-            self.assertEqual(online_reply, "نتیجه وب")
-            search.assert_called_once_with("آب و هوا")
+            with patch("engine.generate", return_value="پاسخ اختصاصی ALPHA") as generate:
+                reply = engine.respond(db, "سلام", user_id="test")
+            self.assertEqual(reply, "پاسخ اختصاصی ALPHA")
+            generate.assert_called_once()
+            self.assertEqual(
+                db.execute(
+                    "SELECT role, content FROM messages WHERE user_id = ? ORDER BY id",
+                    ("test",),
+                ).fetchall(),
+                [("user", "سلام"), ("assistant", "پاسخ اختصاصی ALPHA")],
+            )
+        finally:
+            db.close()
+
+    def test_engine_fails_closed_without_trained_checkpoint(self):
+        db = sqlite3.connect(":memory:")
+        try:
+            with patch(
+                "engine.generate",
+                side_effect=engine.ModelUnavailable("trained checkpoint is missing"),
+            ):
+                with self.assertRaisesRegex(engine.EngineError, "trained checkpoint is missing"):
+                    engine.respond(db, "سلام", user_id="test")
+            self.assertEqual(
+                db.execute(
+                    "SELECT role, content FROM messages WHERE user_id = ? ORDER BY id",
+                    ("test",),
+                ).fetchall(),
+                [("user", "سلام")],
+            )
         finally:
             db.close()
 
