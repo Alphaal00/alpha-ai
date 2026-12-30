@@ -21,14 +21,29 @@ class LearningServiceTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_first_lesson_defaults_to_beginner(self):
-        lesson = learning_service.create_lesson("user-1", "ریاضی")
+        lesson = learning_service.create_lesson("user-1", "ریاضی پایه")
         self.assertEqual(lesson["level"], "beginner")
-        self.assertEqual(lesson["topic"], "ریاضی")
+        self.assertTrue(lesson["teaching_material"]["content_available"])
+        self.assertIn("definition", lesson["teaching_material"])
+        self.assertEqual(lesson["available_quizzes"], ["math-basics-fa-01"])
+
+    def test_unknown_topic_does_not_invent_content(self):
+        lesson = learning_service.create_lesson("user-1", "نجوم پیشرفته")
+        self.assertFalse(lesson["teaching_material"]["content_available"])
+        self.assertEqual(lesson["available_quizzes"], [])
 
     def test_quiz_hides_answer_key(self):
         quiz = learning_service.get_quiz("math-basics-fa-01")
         self.assertEqual(len(quiz["questions"]), 3)
         self.assertNotIn("answer_key", quiz)
+
+    def test_quiz_bank_contains_multiple_topics(self):
+        self.assertEqual(
+            learning_service.get_quiz("math-multiplication-fa-01")["topic"], "ضرب"
+        )
+        self.assertEqual(
+            learning_service.get_quiz("math-subtraction-fa-01")["topic"], "تفریق"
+        )
 
     def test_assessment_is_saved_and_changes_level(self):
         result = learning_service.assess(
