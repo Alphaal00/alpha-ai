@@ -67,12 +67,16 @@ def _load():
 
 
 def generate(prompt, max_new_tokens=None):
-    import torch
     from .tokenizer import decode, encode
-    limit = int(max_new_tokens or os.environ.get("ALPHA_MAX_NEW_TOKENS", "192"))
+    configured_limit = os.environ.get("ALPHA_MAX_NEW_TOKENS", "192")
+    limit = int(configured_limit if max_new_tokens is None else max_new_tokens)
     if not 1 <= limit <= 2048:
         raise ValueError("ALPHA_MAX_NEW_TOKENS must be between 1 and 2048")
     model = _load()
+    try:
+        import torch
+    except ImportError as error:
+        raise ModelUnavailable("PyTorch is not installed on the inference host.") from error
     tokenizer = getattr(model, "tokenizer", None)
     prompt_ids = (tokenizer.encode(prompt, add_bos=True, add_eos=False)
                   if tokenizer is not None else encode(prompt, add_bos=True, add_eos=False))
