@@ -12,8 +12,7 @@ third-party AI model API.
 
 Authentication tokens are stored by the Android client using Android Keystore
 backed encryption. The app does not keep a separate local chat-history or
-offline AI database. Backend authentication rate-limit data may remain in
-server-side temporary storage until cloud rate limiting is deployed.
+offline AI database. Authentication rate limits are stored in Supabase cloud infrastructure.
 
 The service operator must publish a complete privacy policy, retention period,
 deletion process, contact address, and applicable data-safety disclosures
