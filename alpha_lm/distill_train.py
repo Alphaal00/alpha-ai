@@ -39,7 +39,7 @@ def encode_supervised_chunks(record, context_length):
     """Split long byte-token examples into disjoint context windows.
 
     Loss is masked for prompt tokens and retained only for response bytes and
-    EOS. Overlapping windows avoid discarding normal-length Persian answers
+    EOS. Disjoint windows cover long responses without counting a target token twice
     merely because UTF-8 byte tokenization uses several tokens per character.
     """
     if context_length < 8:
