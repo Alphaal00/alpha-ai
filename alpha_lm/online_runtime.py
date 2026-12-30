@@ -22,16 +22,20 @@ def _checkpoint_path():
 
 def model_status():
     path = _checkpoint_path()
+    with _LOCK:
+        loaded = _MODEL is not None
     if not path.is_file():
-        return {"ready": False, "checkpoint": str(path), "device": "unavailable",
-                "reason": "trained ALPHA-LM checkpoint is missing"}
+        return {"ready": False, "checkpoint_present": False, "checkpoint": str(path),
+                "device": "unavailable", "reason": "trained ALPHA-LM checkpoint is missing"}
     try:
         import torch
         device = "cuda" if torch.cuda.is_available() else "cpu"
     except ImportError:
-        return {"ready": False, "checkpoint": str(path), "device": "unavailable",
-                "reason": "PyTorch is not installed on the inference host"}
-    return {"ready": True, "checkpoint": str(path), "device": device, "reason": None}
+        return {"ready": False, "checkpoint_present": True, "checkpoint": str(path),
+                "device": "unavailable", "reason": "PyTorch is not installed"}
+    return {"ready": loaded, "checkpoint_present": True, "checkpoint": str(path),
+            "device": device,
+            "reason": None if loaded else "checkpoint will be validated and loaded on first chat"}
 
 
 def _load():
