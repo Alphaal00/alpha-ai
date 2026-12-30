@@ -56,7 +56,7 @@ android {
         minSdk 23
         targetSdk 36
         versionCode appVersionCode
-        versionName "7.0.0-dev"
+        versionName "7.1.0-dev"
         buildConfigField "String", "API_BASE_URL", "\"${apiBaseUrl}\""
 
         ndk {
