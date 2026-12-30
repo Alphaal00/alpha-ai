@@ -67,20 +67,30 @@ def _load():
 
 
 def generate(prompt, max_new_tokens=None):
-    from .inference import generate_text
+    import torch
+    from .tokenizer import decode, encode
     limit = int(max_new_tokens or os.environ.get("ALPHA_MAX_NEW_TOKENS", "192"))
     if not 1 <= limit <= 2048:
         raise ValueError("ALPHA_MAX_NEW_TOKENS must be between 1 and 2048")
     model = _load()
+    tokenizer = getattr(model, "tokenizer", None)
+    prompt_ids = (tokenizer.encode(prompt, add_bos=True, add_eos=False)
+                  if tokenizer is not None else encode(prompt, add_bos=True, add_eos=False))
+    prompt_ids = prompt_ids[-model.config.context_length:]
+    parameter = next(model.parameters())
+    input_ids = torch.tensor([prompt_ids], dtype=torch.long, device=parameter.device)
     try:
-        result = generate_text(
-            model, prompt, max_new_tokens=limit,
-            temperature=float(os.environ.get("ALPHA_TEMPERATURE", "0.7")),
-            top_k=int(os.environ.get("ALPHA_TOP_K", "40")),
-        )
+        with torch.inference_mode():
+            output_ids = model.generate(
+                input_ids, max_new_tokens=limit,
+                temperature=float(os.environ.get("ALPHA_TEMPERATURE", "0.7")),
+                top_k=int(os.environ.get("ALPHA_TOP_K", "40")),
+            )[0].tolist()
     except Exception as error:
         raise ModelUnavailable(f"ALPHA-LM inference failed: {error}") from error
-    return result[len(prompt):].strip() if result.startswith(prompt) else result.strip()
+    new_ids = output_ids[len(prompt_ids):]
+    answer = tokenizer.decode(new_ids) if tokenizer is not None else decode(new_ids)
+    return answer.strip()
 
 
 def reset_model_cache():
