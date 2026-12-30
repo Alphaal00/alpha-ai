@@ -41,11 +41,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-      - name: Set up Android SDK tools
-        uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools-version: "15859902"
-      - name: Install Android SDK, NDK, and CMake packages
+      - name: Install Android SDK, NDK, and CMake
         shell: bash
         run: |
           set -euo pipefail
