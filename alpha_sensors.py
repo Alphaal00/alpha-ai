@@ -107,7 +107,7 @@ def sense_gps_location(location: dict, *, consent: bool = False) -> SensorReadin
     the user explicitly enables location sharing for the current request.
     """
     if consent is not True:
-        raise PermissionError("اشتراک‌گذاری موقعیت برای این درخواست فعال نشده است.")
+        raise ValueError("اشتراک‌گذاری موقعیت برای این درخواست فعال نشده است.")
     if not isinstance(location, dict):
         raise TypeError("GPS location must be an object")
     try:
