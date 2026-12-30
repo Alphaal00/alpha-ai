@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-CORE_MANIFEST="$ROOT/core/alpha-core/Cargo.toml"
+APPLE_MANIFEST="$ROOT/core/alpha-apple-ffi/Cargo.toml"
 CORE_INCLUDE="$ROOT/core/alpha-core/include"
 DEVICE_TARGET="aarch64-apple-ios"
 SIM_TARGET="aarch64-apple-ios-sim"
@@ -18,15 +18,15 @@ command -v rustup >/dev/null 2>&1 || {
 }
 
 rustup target add "$DEVICE_TARGET" "$SIM_TARGET"
-cargo build --manifest-path "$CORE_MANIFEST" --release --locked --target "$DEVICE_TARGET"
-cargo build --manifest-path "$CORE_MANIFEST" --release --locked --target "$SIM_TARGET"
+cargo build --manifest-path "$APPLE_MANIFEST" --release --locked --target "$DEVICE_TARGET"
+cargo build --manifest-path "$APPLE_MANIFEST" --release --locked --target "$SIM_TARGET"
 
 rm -rf "$OUTPUT"
 mkdir -p "$(dirname "$OUTPUT")"
 xcodebuild -create-xcframework \
-  -library "$ROOT/core/alpha-core/target/$DEVICE_TARGET/release/libalpha_core.a" \
+  -library "$ROOT/core/target/$DEVICE_TARGET/release/libalpha_core_apple.a" \
   -headers "$CORE_INCLUDE" \
-  -library "$ROOT/core/alpha-core/target/$SIM_TARGET/release/libalpha_core.a" \
+  -library "$ROOT/core/target/$SIM_TARGET/release/libalpha_core_apple.a" \
   -headers "$CORE_INCLUDE" \
   -output "$OUTPUT"
 
