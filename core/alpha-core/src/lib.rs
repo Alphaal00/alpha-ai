@@ -1,42 +1,7 @@
 //! ALPHA CORE 7: small, dependency-free shared processing foundation.
 //! Platform UI, storage and lifecycle are deliberately kept in platform adapters.
 
-use std::slice;
-use std::str;
-
 pub const CORE_VERSION: &str = "7.0.0";
-
-/// Returns the shared core version as a NUL-terminated static C string.
-#[no_mangle]
-pub extern "C" fn alpha_core_version() -> *const std::ffi::c_char {
-    b"7.0.0\0".as_ptr().cast()
-}
-
-/// Processes UTF-8 input into a caller-owned output buffer.
-///
-/// Returns the number of bytes required (excluding NUL). Returns 0 for invalid
-/// pointers, invalid UTF-8, or empty input. If capacity is insufficient, no
-/// partial output is written; the required size is returned.
-#[no_mangle]
-pub unsafe extern "C" fn alpha_core_process(
-    input: *const u8,
-    input_len: usize,
-    output: *mut u8,
-    output_capacity: usize,
-) -> usize {
-    if input.is_null() || input_len == 0 || output.is_null() {
-        return 0;
-    }
-    let bytes = unsafe { slice::from_raw_parts(input, input_len) };
-    let Ok(text) = str::from_utf8(bytes) else { return 0 };
-    let response = process_text(text);
-    let required = response.len();
-    if output_capacity < required {
-        return required;
-    }
-    unsafe { std::ptr::copy_nonoverlapping(response.as_ptr(), output, required) };
-    required
-}
 
 /// Deterministic, offline-safe baseline. This is not represented as a
 /// general-purpose language model; richer capabilities are added behind the
