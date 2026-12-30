@@ -1,6 +1,4 @@
-import tempfile
 import unittest
-from pathlib import Path
 
 from alpha_lm.distillation import clean_records, validate_record
 
@@ -47,7 +45,9 @@ class DistillationDataTests(unittest.TestCase):
 
 try:
     import torch  # noqa: F401
-    from alpha_lm.distill_train import encode_supervised_sample
+    from alpha_lm.distill_train import (
+        encode_supervised_chunks, encode_supervised_sample,
+    )
     HAS_TORCH = True
 except ImportError:
     HAS_TORCH = False
@@ -64,11 +64,17 @@ class StudentEncodingTests(unittest.TestCase):
             token != -100 for token in encoded["targets"][1:]
         ))
 
-    def test_rejects_example_that_exceeds_context(self):
+    def test_long_persian_sample_is_split_into_context_windows(self):
+        row = valid_record(prompt="پرسش " * 30, response="پاسخ آموزشی " * 30)
+        chunks = encode_supervised_chunks(row, context_length=64)
+        self.assertGreater(len(chunks), 1)
+        for chunk in chunks:
+            self.assertLessEqual(len(chunk["input_ids"]), 64)
+            self.assertTrue(any(token != -100 for token in chunk["targets"]))
+
+    def test_rejects_context_too_small(self):
         with self.assertRaises(ValueError):
-            encode_supervised_sample(valid_record(
-                prompt="P" * 40, response="A" * 40
-            ), context_length=16)
+            encode_supervised_chunks(valid_record(), context_length=4)
 
 
 if __name__ == "__main__":
