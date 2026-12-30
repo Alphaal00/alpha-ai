@@ -226,25 +226,20 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if path == "/health":
-            try:
-                with closing(engine.connect_db()) as db:
-                    engine.initialize_database(db)
-                    message_count = db.execute(
-                        "SELECT COUNT(*) FROM messages"
-                    ).fetchone()[0]
-                self._send_json(
-                    200,
-                    {
-                        "engine": engine.ENGINE_NAME,
-                        "status": "online",
-                        "core": "ALPHA CORE 6.0: ONLINE",
-                        "sqlite_memory": "ACTIVE",
-                        "model": engine.get_config()["model"],
-                        "message_count": message_count,
-                    },
-                )
-            except sqlite3.Error:
-                self._send_json(503, {"engine": engine.ENGINE_NAME, "status": "unhealthy"})
+            config = engine.get_config()
+            self._send_json(
+                200 if config["model_ready"] else 503,
+                {
+                    "engine": engine.ENGINE_NAME,
+                    "status": "online" if config["model_ready"] else "degraded",
+                    "core": engine.CORE_NAME,
+                    "mode": config["mode"],
+                    "memory": config["memory"],
+                    "model": config["model"],
+                    "model_ready": config["model_ready"],
+                    "model_reason": config["reason"],
+                },
+            )
             return
         if path == "/auth/me":
             try:
