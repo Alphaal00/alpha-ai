@@ -25,9 +25,9 @@ gradle :app:installDebug
 ```
 
 For Android Studio, set `API_BASE_URL` in the Gradle run environment or pass
-it as a Gradle project property to use another HTTPS server. The local offline
-mode remains available when the backend cannot be reached. Plain HTTP
-endpoints are rejected; Android cleartext traffic is disabled.
+it as a Gradle project property to use another HTTPS server. No offline AI
+mode is provided; chat is unavailable when the backend cannot be reached.
+Plain HTTP endpoints are rejected; Android cleartext traffic is disabled.
 
 ## Test-only CI output
 
