@@ -116,9 +116,18 @@ def _local_reply(db, message, user_id):
             AlphaMemory(DATABASE_PATH).remember(value, user_id=user_id)
             return "این اطلاعات در حافظه اختصاصی ALPHA ذخیره شد."
 
+    if clean.startswith("فراموش کن ") and clean != "فراموش کن همه":
+        memory_id = clean[len("فراموش کن "):].strip()
+        if not memory_id.isdigit():
+            return "برای حذف یک مورد، شناسه عددی آن را بنویس؛ یا از «فراموش کن همه» استفاده کن."
+        removed = AlphaMemory(DATABASE_PATH).forget(int(memory_id), user_id=user_id)
+        return "مورد حافظه حذف شد." if removed else "این مورد در حافظه این کاربر پیدا نشد."
+
     if clean in {"فراموش کن همه", "پاک کردن حافظه", "/memory/clear"}:
         removed = AlphaMemory(DATABASE_PATH).forget_all(user_id=user_id)
-        return "{} مورد از حافظه اختصاصی این کاربر پاک شد.".format(removed)
+        db.execute("DELETE FROM notes WHERE user_id = ?", (user_id,))
+        db.commit()
+        return "{} مورد از حافظه اختصاصی و یادداشت‌های قدیمی پاک شد.".format(removed)
 
     for prefix in ("یادداشت ", "note "):
         if clean.startswith(prefix):
