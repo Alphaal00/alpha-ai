@@ -85,7 +85,10 @@ def list_memories(user_id, access_token, limit=50):
         "limit": str(limit),
     })
     rows = _request("GET", access_token, query=query)
-    from alpha_crypto import decrypt_text, AlphaCryptoError
+    try:
+        from alpha_crypto import decrypt_text, AlphaCryptoError
+    except ImportError as exc:
+        raise SecureStoreError("Encrypted memory support is unavailable on this server.") from exc
     result = []
     for row in rows:
         try:
@@ -117,3 +120,12 @@ def delete_memory(memory_id, user_id, access_token):
     })
     rows = _request("DELETE", access_token, query=query)
     return bool(rows)
+
+def delete_all_memories(user_id, access_token):
+    query = urllib.parse.urlencode({
+        "record_type": "eq.memory",
+        "user_id": "eq." + user_id,
+        "select": "id",
+    })
+    rows = _request("DELETE", access_token, query=query)
+    return len(rows)
