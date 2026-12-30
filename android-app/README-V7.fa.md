@@ -1,6 +1,6 @@
-# اتصال واقعی اندروید به ALPHA CORE 7
+# اتصال واقعی اندروید به ALPHA CORE 7.1
 
-نسخه توسعه‌ای شاخه `alpha-v7-foundation` از همان منطق Rust مشترک استفاده می‌کند. مسیر فراخوانی:
+نسخه توسعه‌ای ۷.۱ شاخه `alpha-v7-foundation` از همان منطق Rust مشترک استفاده می‌کند. مسیر فراخوانی:
 
 `MainActivity → LocalCore → NativeAlphaCore (Java) → alpha_jni (JNI/C++) → libalpha_core_android.so (Rust)`
 
