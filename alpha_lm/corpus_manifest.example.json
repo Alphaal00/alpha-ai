@@ -6,7 +6,12 @@
       "license": "CC0-1.0",
       "attribution": "Replace with verified author/title and attribution",
       "sha256": "REPLACE_WITH_REAL_SHA256",
-      "split": "train"
+      "split": "train",
+      "rights_review_status": "approved",
+      "rights_evidence_url": "https://example.org/source/license",
+      "privacy_review_status": "passed",
+      "reviewer": "REPLACE_WITH_REVIEWER",
+      "reviewed_at": "YYYY-MM-DD"
     },
     {
       "path": "sources/validation-example.txt",
@@ -14,7 +19,12 @@
       "license": "CC0-1.0",
       "attribution": "Replace with verified author/title and attribution",
       "sha256": "REPLACE_WITH_REAL_SHA256",
-      "split": "validation"
+      "split": "validation",
+      "rights_review_status": "approved",
+      "rights_evidence_url": "https://example.org/source/license",
+      "privacy_review_status": "passed",
+      "reviewer": "REPLACE_WITH_REVIEWER",
+      "reviewed_at": "YYYY-MM-DD"
     },
     {
       "path": "sources/test-example.txt",
@@ -22,7 +32,12 @@
       "license": "CC0-1.0",
       "attribution": "Replace with verified author/title and attribution",
       "sha256": "REPLACE_WITH_REAL_SHA256",
-      "split": "test"
+      "split": "test",
+      "rights_review_status": "approved",
+      "rights_evidence_url": "https://example.org/source/license",
+      "privacy_review_status": "passed",
+      "reviewer": "REPLACE_WITH_REVIEWER",
+      "reviewed_at": "YYYY-MM-DD"
     }
   ]
 }
