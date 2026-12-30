@@ -16,6 +16,8 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+      - name: Install shared Python test dependencies
+        run: python -m pip install --no-cache-dir cryptography
       - name: Install CPU PyTorch for ALPHA language-model tests
         run: python -m pip install --upgrade pip torch --index-url https://download.pytorch.org/whl/cpu
       - name: Train from random initialization
