@@ -381,7 +381,9 @@ public final class MainActivity extends Activity {
     }
 
     private void showOfflineChat() {
-        buildBase("ALPHA CORE 6.0 | آفلاین", false);
+        buildBase(NativeAlphaCore.isAvailable()
+                ? "ALPHA CORE 7.0 / Rust | آفلاین"
+                : "ALPHA CORE 6.0 / سازگاری Java | آفلاین", false);
         addText("این حالت روی همین گوشی اجرا می‌شود؛ بدون اینترنت، حساب کاربری یا API مدل خارجی. یادداشت‌ها در SQLite محلی ذخیره می‌شوند.");
         addButton("نمایش وضعیت هسته", () -> addMessage(localCore.respond("وضعیت"), false, false));
         addButton("نمایش حافظه محلی", () -> addMessage(localCore.respond("حافظه"), false, false));
