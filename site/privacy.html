@@ -3,36 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090d18">
-  <title>حریم خصوصی | ALPHA AI 6.0</title>
+  <meta name="theme-color" content="#080d16">
+  <meta name="description" content="سیاست حریم خصوصی وب‌سایت و برنامه ALPHA AI.">
+  <link rel="canonical" href="https://alpha-ai.com/privacy.html">
+  <title>حریم خصوصی | ALPHA AI</title>
   <style>
-    :root { color-scheme:dark; font-family:Tahoma,"Segoe UI",sans-serif; background:#090d18; color:#edf2ff; }
-    * { box-sizing:border-box; } body { margin:0; background:#090d18; } a { color:#5794ed; }
-    .shell { width:min(760px,calc(100% - 32px)); margin:auto; }
-    header { min-height:78px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #26324b; }
-    header a { color:#b8c8e4; text-decoration:none; } main { padding:54px 0 80px; line-height:2.2; }
-    h1 { font-size:clamp(30px,6vw,46px); } h2 { margin-top:36px; } p,li { color:#b5c1d6; }
+    :root{color-scheme:dark;--bg:#080d16;--panel:#101a29;--line:#25364c;--text:#f2f6fc;--muted:#b0bfd1;--accent:#a7d66d}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#203b35 0,transparent 28rem),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif;line-height:2}a{color:var(--accent)}.wrap{width:min(820px,calc(100% - 34px));margin:auto}header{min-height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}header a{text-decoration:none;color:var(--muted);font-size:13px}main{padding:54px 0 80px}h1{font-size:clamp(32px,6vw,48px);line-height:1.4;margin:0 0 8px}h2{font-size:19px;margin:32px 0 8px}p,li{color:var(--muted);font-size:14px}.date{color:#8294a9;font-size:12px}.note{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:16px;margin:24px 0}
   </style>
 </head>
 <body>
-  <header class="shell"><a href="/index.html">← بازگشت به صفحهٔ برنامه</a><strong>ALPHA AI</strong></header>
-  <main class="shell">
+  <header class="wrap"><a href="/">← بازگشت به ALPHA AI</a><strong>ALPHA AI</strong></header>
+  <main class="wrap">
     <h1>سیاست حریم خصوصی</h1>
-    <h2>اطلاعات پردازش‌شده</h2>
-    <p>هنگام ارسال پیام، متن گفتگو به سرویس ALPHA AI ارسال می‌شود. سرور پیام‌های کاربر و دستیار و یادداشت‌های ایجادشده را در حافظهٔ SQLite نگه می‌دارد. برای تولید پاسخ، متن‌های مرتبط و زمینهٔ گفتگو به سرویس مدل Groq ارسال می‌شوند.</p>
-    <h2>احراز هویت و ذخیره‌سازی</h2>
-    <p>ورود و احراز هویت از طریق Supabase انجام می‌شود. برنامهٔ اندروید توکن‌های نشست را با ذخیره‌ساز رمزنگاری‌شدهٔ Keystore نگه می‌دارد و کلید API سرویس در دستگاه قرار نمی‌گیرد.</p>
-    <h2>اشتراک یا فروش اطلاعات</h2>
-    <p>ALPHA AI اطلاعات گفت‌وگو را برای تبلیغات شخصی‌سازی‌شده نمی‌فروشد. ارائه‌دهندهٔ مدل می‌تواند دادهٔ ارسال‌شده را در چارچوب سیاست‌های خود پردازش کند.</p>
-    <h2>نگهداری و حذف</h2>
-    <p>پیام‌ها و یادداشت‌ها تا زمان حذف دستی توسط اپراتور نگهداری می‌شوند. برای درخواست حذف با ایمیل حریم خصوصی زیر تماس بگیرید.</p>
-    <h2>اطلاعات تماس</h2>
-    <ul>
-      <li>اپراتور: محمدامین صادقی</li>
-      <li>ایمیل: <a href="mailto:smhmdamyn355@gmail.com">smhmdamyn355@gmail.com</a></li>
-      <li>تلفن: <a href="tel:+989176081957" dir="ltr">+98 917 608 1957</a></li>
-      <li>آدرس عمومی: <a href="https://alpha-ai.com/privacy.html">https://alpha-ai.com/privacy.html</a></li>
-    </ul>
+    <p class="date">آخرین به‌روزرسانی: ۳۰ دسامبر ۲۰۲۶</p>
+    <p>این صفحه توضیح می‌دهد برنامه و سرویس ALPHA AI چه اطلاعاتی را برای ارائهٔ قابلیت‌های خود پردازش می‌کنند. این سیاست باید همراه با نسخهٔ واقعی سرویس و تنظیمات میزبانی آن خوانده شود.</p>
+    <h2>۱. اطلاعات حساب و احراز هویت</h2>
+    <p>برای ثبت‌نام، ورود و تأیید ایمیل، نشانی ایمیل و اطلاعات لازم برای احراز هویت به Supabase Auth ارسال می‌شود. گذرواژه‌ها توسط سرویس احراز هویت مدیریت می‌شوند و نباید در کد عمومی یا مخزن پروژه قرار گیرند.</p>
+    <h2>۲. پیام‌ها و حافظه</h2>
+    <p>در نسخهٔ سروری، پیام‌های گفتگو و یادداشت‌هایی که کاربر ذخیره می‌کند در پایگاه دادهٔ SQLite نگهداری می‌شوند. دسترسی به داده‌های گفتگو بر اساس شناسهٔ حساب احراز‌شده محدود شده است. اطلاعات قدیمیِ بدون شناسهٔ مالک نباید به حساب‌های جدید نمایش داده شود.</p>
+    <h2>۳. پردازش هوش مصنوعی</h2>
+    <p>هستهٔ فعلی ALPHA برای پاسخ‌گویی به مدل زبانی ابریِ شخص ثالث وابسته نیست. با این حال، این هسته هنوز یک مدل زبانی عمومی و پیشرفته نیست و دامنهٔ پاسخ‌های آن محدود است. قابلیت‌های آزمایشی شاخه‌های توسعه لزوماً در نسخهٔ منتشرشدهٔ برنامه فعال نیستند.</p>
+    <h2>۴. جست‌وجوی اینترنتی اختیاری</h2>
+    <p>اگر کاربر صریحاً درخواست جست‌وجوی وب بدهد، عبارت جست‌وجو برای دریافت نتایج عمومی به سرویس جست‌وجوی وب ارسال می‌شود. طبق طراحی فعلی، متن گفتگو و یادداشت‌های ذخیره‌شده همراه عبارت جست‌وجو ارسال نمی‌شوند. ارائه‌دهندهٔ جست‌وجو ممکن است درخواست را مطابق سیاست حریم خصوصی خود پردازش کند.</p>
+    <h2>۵. نگهداری و حذف داده‌ها</h2>
+    <p>پیام‌ها و یادداشت‌های ذخیره‌شده تا زمان حذف از سوی اپراتور سرویس نگهداری می‌شوند. برای درخواست بررسی یا حذف اطلاعات حساب و گفتگو، از نشانی تماس زیر استفاده کنید. درخواست حذف ممکن است برای احراز مالکیت حساب نیازمند بررسی باشد.</p>
+    <h2>۶. امنیت</h2>
+    <p>ارتباط با سرویس عمومی باید از HTTPS استفاده کند. کلیدهای محرمانهٔ سرور نباید در برنامهٔ سمت کاربر، وب‌سایت عمومی یا مخزن کد منتشر شوند. هیچ سامانهٔ متصل به اینترنت را نمی‌توان بدون ارزیابی و کنترل‌های مستمر، کاملاً امن تضمین کرد.</p>
+    <h2>۷. حریم خصوصی کودکان</h2>
+    <p>این سرویس برای جمع‌آوری آگاهانهٔ اطلاعات کودکان طراحی نشده است. در صورت مشاهدهٔ اطلاعاتی که بدون مجوز مناسب ثبت شده‌اند، می‌توانید درخواست بررسی و حذف ارسال کنید.</p>
+    <h2>۸. تماس</h2>
+    <p>برای پرسش‌های مرتبط با حریم خصوصی: <a href="mailto:smhmdamyn355@gmail.com">smhmdamyn355@gmail.com</a></p>
+    <div class="note"><strong>توجه:</strong><p>این متن توضیح فنی فعلی پروژه است و به‌تنهایی تضمین‌کنندهٔ انطباق حقوقی در همهٔ کشورها نیست. مسئول سرویس باید پیش از ارائهٔ عمومی، محل میزبانی، دورهٔ نگهداری، پردازشگرهای داده و الزامات قانونی قابل‌اعمال را بررسی کند.</p></div>
   </main>
 </body>
 </html>
