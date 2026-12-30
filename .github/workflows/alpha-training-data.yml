@@ -1,0 +1,30 @@
+name: ALPHA licensed corpus pipeline
+
+on:
+  pull_request:
+    paths:
+      - "training/**"
+      - ".github/workflows/alpha-training-data.yml"
+  push:
+    branches:
+      - main
+      - alpha-core-7-language-model
+    paths:
+      - "training/**"
+      - ".github/workflows/alpha-training-data.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  corpus-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile training utilities
+        run: python -m py_compile training/train_alpha.py training/prepare_corpus.py
+      - name: Test licensed corpus validation
+        run: python -m unittest discover -s training -p "test_*.py" -v
