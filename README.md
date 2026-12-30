@@ -113,6 +113,19 @@ requirements must be completed by the owner. See
 [`android-app/SIGNING.fa.md`](android-app/SIGNING.fa.md) for setup steps.
 
 
+## Isolated online layer
+
+The optional online connection is isolated in `online_layer.py`. The offline
+engine remains responsible for ordinary conversation, local commands, neural
+intent classification, and SQLite memory. Only explicit search commands such
+as `جستجو: عبارت` are routed to the online layer. The layer sends only the
+query text to the public search provider; it does not send conversation
+history, SQLite notes, credentials, or personal memory, and it never calls an
+external AI model. A network failure returns a clear online-layer error while
+the local core remains usable. `GET /health` reports the layer's static
+capability status; this status does not claim that a live internet request
+has succeeded.
+
 ## Optional internet search (no external AI)
 
 The Python service can search the public web when the user explicitly sends
