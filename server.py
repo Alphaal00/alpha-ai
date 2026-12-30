@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import engine
+import online_layer
 import auth_service
 import email_hook
 
@@ -240,6 +241,7 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
                         "core": "ALPHA CORE 6.0: ONLINE",
                         "sqlite_memory": "ACTIVE",
                         "model": engine.get_config()["model"],
+                        "online_layer": online_layer.status(),
                         "message_count": message_count,
                     },
                 )
