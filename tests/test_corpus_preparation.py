@@ -53,6 +53,27 @@ class CorpusPreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                 prepare(manifest_path, root / "out")
 
+    def test_rejects_manifest_path_escape(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            outside = root.parent / (root.name + "-outside.txt")
+            outside.write_text("x" * 120, encoding="utf-8")
+            try:
+                entry = {
+                    "path": "../" + outside.name,
+                    "source_url": "https://example.test/outside",
+                    "license": "CC0-1.0",
+                    "attribution": "test",
+                    "sha256": hashlib.sha256(outside.read_bytes()).hexdigest(),
+                    "split": "train",
+                }
+                manifest_path = root / "manifest.json"
+                manifest_path.write_text(json.dumps({"sources": [entry]}), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "escapes"):
+                    prepare(manifest_path, root / "out")
+            finally:
+                outside.unlink(missing_ok=True)
+
     def test_rejects_unapproved_license(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
