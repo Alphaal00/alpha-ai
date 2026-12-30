@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from alpha_lm.tokenizer import BOS_ID, EOS_ID, VOCAB_SIZE, decode, encode
 
@@ -16,6 +18,7 @@ class TokenizerTests(unittest.TestCase):
 try:
     import torch
     from alpha_lm.model import ALPHALM, ModelConfig
+    from alpha_lm.inference import generate_text, load_model
     HAS_TORCH = True
 except ImportError:
     HAS_TORCH = False
@@ -23,11 +26,13 @@ except ImportError:
 
 @unittest.skipUnless(HAS_TORCH, "PyTorch is required for model smoke tests")
 class TransformerTests(unittest.TestCase):
-    def test_forward_and_next_token_loss(self):
-        config = ModelConfig(
+    def make_model(self):
+        return ALPHALM(ModelConfig(
             context_length=16, d_model=32, n_heads=4, n_layers=2, dropout=0.0
-        )
-        model = ALPHALM(config)
+        ))
+
+    def test_forward_and_next_token_loss(self):
+        model = self.make_model()
         tokens = torch.randint(0, VOCAB_SIZE, (2, 12))
         logits, loss = model(tokens, tokens)
         self.assertEqual(tuple(logits.shape), (2, 12, VOCAB_SIZE))
@@ -41,6 +46,43 @@ class TransformerTests(unittest.TestCase):
         tokens = torch.zeros((1, 9), dtype=torch.long)
         with self.assertRaises(ValueError):
             model(tokens)
+
+    def test_causal_attention_hides_future_tokens(self):
+        model = self.make_model().eval()
+        first = torch.tensor([[BOS_ID, 10, 11, 12, 13, 14]])
+        changed_future = torch.tensor([[BOS_ID, 10, 11, 99, 98, 97]])
+        with torch.no_grad():
+            first_logits, _ = model(first)
+            changed_logits, _ = model(changed_future)
+        torch.testing.assert_close(first_logits[:, :3], changed_logits[:, :3])
+
+    def test_generation_returns_prompt_and_new_tokens(self):
+        model = self.make_model().eval()
+        prompt = torch.tensor([[BOS_ID, 65]])
+        result = model.generate(prompt, max_new_tokens=3, temperature=1.0, top_k=5)
+        self.assertEqual(tuple(result.shape), (1, 5))
+        self.assertEqual(result[0, :2].tolist(), [BOS_ID, 65])
+
+    def test_checkpoint_round_trip_and_text_generation(self):
+        model = self.make_model()
+        payload = {
+            "format": "alpha-lm-v1",
+            "config": model.config_dict(),
+            "state_dict": model.state_dict(),
+            "training": {"initialization": "random", "pretrained_weights": False},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = Path(directory) / "alpha-test.pt"
+            torch.save(payload, checkpoint)
+            restored = load_model(checkpoint, device="cpu")
+            self.assertFalse(restored.training)
+            generated = generate_text(restored, "سلام", max_new_tokens=2, top_k=5)
+            self.assertTrue(generated.startswith("سلام"))
+
+    def test_inference_rejects_empty_prompt(self):
+        model = self.make_model().eval()
+        with self.assertRaises(ValueError):
+            generate_text(model, "  ", max_new_tokens=1)
 
 
 if __name__ == "__main__":
