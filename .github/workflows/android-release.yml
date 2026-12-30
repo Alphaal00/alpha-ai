@@ -384,4 +384,4 @@ jobs:
           fi
           gh release create "$RELEASE_TAG" "$apk" "$aab" \
             --title "ALPHA AI 6.0.2" \
-            --notes "ALPHA AI 6.0.2: offline-first ALPHA CORE, local neural intent classifier, SQLite memory, and optional public-web search. Signed APK and Android App Bundle; automated validation and signature verification passed."
+            --notes "ALPHA AI 6.0.2: online-only ALPHA-native inference architecture with Supabase cloud conversation memory. Signed APK and Android App Bundle; automated validation and signature verification passed."
