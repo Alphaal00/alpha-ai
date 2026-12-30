@@ -217,3 +217,72 @@ def build_teaching_material(topic: str, learner_level: str):
         material["teaching_style"] = "تحلیل روش، بررسی محدودیت‌ها و تعمیم به مسئله تازه"
     material["content_available"] = True
     return material
+
+
+class SpacedReviewStore:
+    """SQLite spaced-review scheduler, isolated by authenticated user and quiz."""
+    def __init__(self, db_path="alpha_learning_progress.sqlite3"):
+        self.db_path = str(db_path)
+        with sqlite3.connect(self.db_path) as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS learning_reviews (
+                    user_id TEXT NOT NULL, quiz_id TEXT NOT NULL, topic TEXT NOT NULL,
+                    due_at INTEGER NOT NULL, interval_days INTEGER NOT NULL DEFAULT 0,
+                    repetitions INTEGER NOT NULL DEFAULT 0, last_score REAL,
+                    updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, quiz_id)
+                )
+            """)
+
+    def _connect(self):
+        return sqlite3.connect(self.db_path)
+
+    def complete(self, user_id, quiz_id, topic, score, now=None):
+        if not user_id.strip() or not quiz_id.strip() or not topic.strip():
+            raise ValueError("user_id, quiz_id and topic are required")
+        if not isinstance(score, (int, float)) or not 0 <= score <= 1:
+            raise ValueError("score must be between 0 and 1")
+        now = int(time.time()) if now is None else int(now)
+        previous = self.get(user_id, quiz_id)
+        old_interval = previous["interval_days"] if previous else 0
+        old_repetitions = previous["repetitions"] if previous else 0
+        if score < 0.5:
+            interval, repetitions = 1, 0
+        elif score < 0.8:
+            interval, repetitions = max(2, old_interval + 1), old_repetitions + 1
+        else:
+            interval = 1 if old_interval == 0 else max(old_interval + 1, round(old_interval * 1.8))
+            repetitions = old_repetitions + 1
+        due_at = now + interval * 86400
+        with self._connect() as db:
+            db.execute("""
+                INSERT INTO learning_reviews
+                    (user_id, quiz_id, topic, due_at, interval_days, repetitions, last_score, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(user_id, quiz_id) DO UPDATE SET
+                    topic=excluded.topic, due_at=excluded.due_at,
+                    interval_days=excluded.interval_days, repetitions=excluded.repetitions,
+                    last_score=excluded.last_score, updated_at=excluded.updated_at
+            """, (user_id, quiz_id, topic, due_at, interval, repetitions, score, now))
+        return self.get(user_id, quiz_id)
+
+    def get(self, user_id, quiz_id):
+        with self._connect() as db:
+            row = db.execute("""
+                SELECT quiz_id, topic, due_at, interval_days, repetitions, last_score
+                FROM learning_reviews WHERE user_id=? AND quiz_id=?
+            """, (user_id, quiz_id)).fetchone()
+        if row is None:
+            return None
+        return dict(zip(("quiz_id", "topic", "due_at", "interval_days", "repetitions", "last_score"), row))
+
+    def next_due(self, user_id, now=None):
+        now = int(time.time()) if now is None else int(now)
+        with self._connect() as db:
+            row = db.execute("""
+                SELECT quiz_id, topic, due_at, interval_days, repetitions, last_score
+                FROM learning_reviews WHERE user_id=? AND due_at<=?
+                ORDER BY due_at ASC LIMIT 1
+            """, (user_id, now)).fetchone()
+        if row is None:
+            return None
+        return dict(zip(("quiz_id", "topic", "due_at", "interval_days", "repetitions", "last_score"), row))
