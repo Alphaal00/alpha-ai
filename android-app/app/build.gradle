@@ -4,7 +4,7 @@ plugins {
 
 def apiBaseUrl = providers.gradleProperty("API_BASE_URL")
         .orElse(providers.environmentVariable("API_BASE_URL"))
-        .getOrElse("https://alpha-ai-api-production.up.railway.app")
+        .getOrElse("https://alpha-ai-api-production-09ca2000.up.railway.app")
 def appVersionCode
 try {
     appVersionCode = Integer.parseInt(providers.gradleProperty("VERSION_CODE").getOrElse("1"))
@@ -88,4 +88,10 @@ android {
             }
         }
     }
+}
+
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.json:json:20240303"
 }
