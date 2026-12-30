@@ -6,7 +6,7 @@ on:
       release_tag:
         description: "GitHub release tag"
         required: true
-        default: "v6.0.1"
+        default: "v6.0.2"
         type: string
       publish_internal:
         description: Upload the signed AAB to the Google Play internal testing track
@@ -16,13 +16,13 @@ on:
       version_code:
         description: Version code higher than every version already uploaded to Google Play
         required: true
-        default: 2
+        default: 13
         type: number
   push:
     branches:
       - "main"
     tags:
-      - "v6.0.1"
+      - "v6.0.2"
 
 permissions:
   contents: read
@@ -280,7 +280,7 @@ jobs:
         id: upload_artifact
         uses: actions/upload-artifact@v4
         with:
-          name: alpha-ai-6.0.1-signed-android
+          name: alpha-ai-6.0.2-signed-android
           path: |
             android-app/app/build/outputs/apk/release/app-release.apk
             android-app/app/build/outputs/bundle/release/app-release.aab
@@ -301,7 +301,7 @@ jobs:
           ARTIFACT_RESULT: ${{ steps.upload_artifact.outcome }}
         run: |
           {
-            echo "## ALPHA AI 6.0.1 signed Android release"
+            echo "## ALPHA AI 6.0.2 signed Android release"
             echo ""
             echo "| Stage | Result |"
             echo "| --- | --- |"
@@ -325,7 +325,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: alpha-ai-6.0.1-signed-android
+          name: alpha-ai-6.0.2-signed-android
           path: release-artifacts
 
       - name: Verify Google Play service account secret
@@ -371,7 +371,7 @@ jobs:
           name: alpha-ai-6.0.1-signed-android
           path: dist
 
-      - name: Create GitHub Release 6.0.1
+      - name: Create GitHub Release 6.0.2
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
@@ -383,5 +383,5 @@ jobs:
             exit 1
           fi
           gh release create "$RELEASE_TAG" "$apk" "$aab" \
-            --title "ALPHA AI 6.0.1" \
-            --notes "ALPHA AI 6.0.1: offline-first ALPHA CORE, local neural intent classifier, SQLite memory, and optional public-web search. Signed APK and Android App Bundle; automated validation and signature verification passed."
+            --title "ALPHA AI 6.0.2" \
+            --notes "ALPHA AI 6.0.2: offline-first ALPHA CORE, local neural intent classifier, SQLite memory, and optional public-web search. Signed APK and Android App Bundle; automated validation and signature verification passed."
