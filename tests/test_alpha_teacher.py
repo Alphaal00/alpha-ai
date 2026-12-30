@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from alpha_teacher import LearningProgress, build_lesson, diagnose_level, evaluate_quiz
+from alpha_teacher import LearningProgress, SpacedReviewStore, build_lesson, diagnose_level, evaluate_quiz
 
 
 class TeacherCoreTests(unittest.TestCase):
@@ -36,6 +36,23 @@ class TeacherCoreTests(unittest.TestCase):
             self.assertEqual(store.get("learner-a", "fractions")["attempts"], 2)
             self.assertEqual(store.get("learner-a", "fractions")["best_score"], 0.9)
             self.assertEqual(store.get("learner-b", "fractions")["best_score"], 0.2)
+
+    def test_spaced_review_reschedules_after_success(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = SpacedReviewStore(Path(folder) / "reviews.sqlite3")
+            first = store.complete("learner-a", "quiz-1", "math", 1.0, now=1000)
+            self.assertEqual(first["interval_days"], 1)
+            second = store.complete("learner-a", "quiz-1", "math", 1.0, now=1000 + 86400)
+            self.assertGreaterEqual(second["interval_days"], 2)
+            self.assertEqual(second["repetitions"], 2)
+
+    def test_spaced_review_is_user_isolated_and_due_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = SpacedReviewStore(Path(folder) / "reviews.sqlite3")
+            store.complete("learner-a", "quiz-1", "math", 0.2, now=1000)
+            self.assertIsNone(store.next_due("learner-a", now=1000))
+            self.assertIsNone(store.next_due("learner-b", now=1000 + 86400))
+            self.assertEqual(store.next_due("learner-a", now=1000 + 86400)["quiz_id"], "quiz-1")
 
     def test_invalid_quiz_rejected(self):
         with self.assertRaises(ValueError):
