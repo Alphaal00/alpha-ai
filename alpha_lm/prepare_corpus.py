@@ -70,6 +70,9 @@ def prepare(manifest_path, output_dir):
             raise ValueError(f"source #{index}: model-weight distribution review is not approved")
         if item["privacy_review_status"] != "passed":
             raise ValueError(f"source #{index}: privacy review has not passed")
+        source_version = str(item["source_version"])
+        if "REPLACE" in source_version.upper() or "PENDING" in source_version.upper():
+            raise ValueError(f"source #{index}: source_version is still a placeholder")
         source_url = str(item["source_url"])
         if not source_url.startswith("https://"):
             raise ValueError(f"source #{index}: source URL must use HTTPS")
@@ -106,7 +109,7 @@ def prepare(manifest_path, output_dir):
         grouped[split].append(text)
         audit_sources.append({
             "path": item["path"], "source_url": source_url,
-            "source_version": item["source_version"],
+            "source_version": source_version,
             "language": language,
             "license": item["license"], "attribution": item["attribution"],
             "rights_review_status": item["rights_review_status"],
