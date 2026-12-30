@@ -113,6 +113,12 @@ requirements must be completed by the owner. See
 [`android-app/SIGNING.fa.md`](android-app/SIGNING.fa.md) for setup steps.
 
 
+## Native Rust offline core (Android)
+
+The `alpha-core` crate adds a small Rust inference engine to the Android offline mode. It is compiled as `libalpha_core.so` for `armeabi-v7a` (including Galaxy A11-class 32-bit ARM devices) and `arm64-v8a`, then loaded through the Android JNI bridge. The build workflows run Rust unit tests before packaging the native library into the APK/AAB. If the library is not present or cannot be loaded, the existing Java compatibility core remains available.
+
+The model is trained locally from deterministic random initialization using the small intent examples in the source; it does not download pretrained weights or call a remote model. It uses word and character n-gram features to classify seven basic intents. **This is a compact intent classifier, not a general-purpose language model.** SQLite continues to store Android notes and conversation history. The Rust crate is the foundation for future platform bindings; iOS and desktop bindings are not implemented by this change.
+
 ## Optional internet search (no external AI)
 
 The Python service can search the public web when the user explicitly sends
