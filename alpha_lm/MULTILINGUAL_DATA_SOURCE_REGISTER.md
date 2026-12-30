@@ -25,6 +25,18 @@ This register identifies candidate sources for research. Inclusion here is not a
 | mC4 English subset | https://huggingface.co/datasets/mc4 | Exact release/configuration, Common Crawl provenance, source-level rights, personal-data screening and extraction terms | pending |
 | MADLAD-400 | https://huggingface.co/datasets/google/madlad-400 | Exact version and license scope, upstream source provenance, language coverage, privacy and intended commercial training use | pending |
 
+## Public metadata findings (research snapshot: 2026-12-30)
+
+These findings concern public dataset/project documentation only. They are not a legal opinion and do not approve any raw corpus for ALPHA training.
+
+| Candidate | Publicly documented fact | Consequence for ALPHA |
+|---|---|---|
+| Persian and English Wikipedia | Wikimedia states that most article text is reusable under CC BY-SA; attribution and share-alike conditions apply. Media can have separate licenses. See https://wikimediafoundation.org/what-we-do/wikimedia-projects/wikipedia/ and https://meta.wikimedia.org/wiki/Ask_a_question/FAQ/fa | Review exact dump and revision-level notices, preserve attribution, assess share-alike compatibility for the intended model/checkpoint distribution, and exclude media or non-compatible content. Not approved yet. |
+| FineWeb | The FineWeb dataset card identifies ODC-By 1.0 for the released dataset: https://huggingface.co/datasets/HuggingFaceFW/fineweb | Dataset packaging/license metadata does not establish rights to every underlying Common Crawl work. Verify the exact version, notices and upstream/source risks before training. Not approved yet. |
+| OSCAR | The project says it does not own extracted text; CC0 applies to packaging/annotations, while underlying text remains from third parties. See https://oscar-project.org/ and https://oscar-project.github.io/documentation/versions/mOSCAR/ | CC0 packaging must not be mistaken for a blanket license on source text. Require upstream provenance and rights/privacy screening. Not approved yet. |
+| Leipzig Persian, mC4 Persian/English, MADLAD-400, Project Gutenberg | No sufficiently complete exact-release/source-level evidence has been recorded in this review snapshot. | Keep pending; do not infer training or commercial rights from a repository name or aggregator license field. |
+| Naab | Its mixed-source and privacy risks are separately documented in `NAAB_SOURCE_REVIEW.md` and `NAAB_COMPONENT_INVENTORY.md`. | Keep all components quarantined until each source family is independently reviewed. |
+
 ## Required review record per candidate
 
 Before any data is admitted to a training corpus, record:
