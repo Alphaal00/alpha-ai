@@ -22,11 +22,11 @@ def validate_prepared_corpus(data_path, manifest_path, report_path=None):
     report = json.loads(report_path.read_text(encoding="utf-8"))
     if report.get("status") != "prepared_not_trained":
         raise ValueError("corpus report is not marked prepared_not_trained")
+    approved = approved_sources(manifest_path)
     actual_data_hash = sha256_file(data_path)
     if report.get("prepared_output_sha256") != actual_data_hash:
         raise ValueError("prepared corpus hash does not match its audit report")
 
-    approved = approved_sources(manifest_path)
     source_registry = report.get("source_registry")
     source_ids = report.get("source_ids")
     if not isinstance(source_registry, dict) or not isinstance(source_ids, list) or not source_ids:
