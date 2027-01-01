@@ -174,6 +174,7 @@ def run_evaluation(checkpoint_path, data_path, output_path, manifest_path, repor
     device = torch.device(device_name)
     model.to(device)
     tokenizer = AlphaBPETokenizer.from_file(tokenizer_path)
+    audit, audit_sha256 = validate_evaluation_audit(data_path, manifest_path, report_path)
     records = load_evaluation_records(data_path)
     metrics = evaluate_records(model, tokenizer, records, device=device)
     result = {
