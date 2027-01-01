@@ -1,4 +1,4 @@
-"""Train ALPHA's randomly initialized causal language model on approved JSONL text."""
+"""Train ALPHA's randomly initialized model only from an audited prepared corpus."""
 import argparse
 import hashlib
 import json
@@ -9,7 +9,37 @@ import torch
 from torch.utils.data import DataLoader, TensorDataset
 
 from .model import AlphaLanguageModel, ModelConfig
+from .prepare_corpus import approved_sources, sha256_file
 from .tokenizer import ByteTokenizer
+
+
+def validate_prepared_corpus(data_path, manifest_path, report_path=None):
+    """Require a matching preparation report and still-approved source registry."""
+    data_path = Path(data_path)
+    report_path = Path(report_path) if report_path else data_path.with_suffix(data_path.suffix + ".report.json")
+    if not report_path.is_file():
+        raise ValueError(f"prepared-corpus report is missing: {report_path}")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if report.get("status") != "prepared_not_trained":
+        raise ValueError("corpus report is not marked prepared_not_trained")
+    actual_data_hash = sha256_file(data_path)
+    if report.get("prepared_output_sha256") != actual_data_hash:
+        raise ValueError("prepared corpus hash does not match its audit report")
+
+    approved = approved_sources(manifest_path)
+    source_registry = report.get("source_registry")
+    source_ids = report.get("source_ids")
+    if not isinstance(source_registry, dict) or not isinstance(source_ids, list) or not source_ids:
+        raise ValueError("audit report is missing its source registry")
+    for source_id in source_ids:
+        current = approved.get(source_id)
+        snapshot = source_registry.get(source_id)
+        if current is None or not isinstance(snapshot, dict):
+            raise ValueError(f"source {source_id!r} is no longer approved")
+        for field in ("url", "license", "version", "approval_status", "attribution_required"):
+            if current.get(field, False if field == "attribution_required" else None) != snapshot.get(field):
+                raise ValueError(f"source registry changed for {source_id!r}: {field}")
+    return report, sha256_file(report_path), actual_data_hash
 
 
 def load_corpus(path, seed, validation_fraction):
@@ -39,7 +69,7 @@ def load_corpus(path, seed, validation_fraction):
             split = item.get("split")
             if split is not None:
                 has_explicit_split = True
-                if split not in {"train", "validation", "test"}:
+                if not isinstance(split, str) or split not in {"train", "validation", "test"}:
                     raise ValueError(f"line {line_no}: split must be train, validation, or test")
 
             group = groups.setdefault(document_id, {"texts": [], "split": split})
@@ -78,7 +108,6 @@ def make_batches(token_ids, block_size, batch_size, seed, shuffle=True):
             f"need at least {block_size + 2} tokens for block_size={block_size}; "
             f"got {len(token_ids)}"
         )
-
     last_start = len(token_ids) - block_size - 1
     starts = list(range(0, last_start + 1, block_size))
     if not starts or starts[-1] != last_start:
@@ -87,11 +116,9 @@ def make_batches(token_ids, block_size, batch_size, seed, shuffle=True):
     xs, ys = [], []
     for start in starts:
         seq = token_ids[start : start + block_size + 1]
-        if len(seq) != block_size + 1:
-            continue
-        xs.append(seq[:-1])
-        ys.append(seq[1:])
-
+        if len(seq) == block_size + 1:
+            xs.append(seq[:-1])
+            ys.append(seq[1:])
     if not xs:
         raise ValueError("no complete training windows could be created")
     data = TensorDataset(torch.stack(xs), torch.stack(ys))
@@ -118,6 +145,9 @@ def evaluate(model, loader, device):
 def train(args):
     if args.max_steps < 1 or args.batch_size < 1 or args.log_every < 1:
         raise ValueError("max_steps, batch_size, and log_every must be positive")
+    audit, report_sha256, data_sha256 = validate_prepared_corpus(
+        args.data, args.manifest, getattr(args, "prepared_report", None)
+    )
     random.seed(args.seed)
     torch.manual_seed(args.seed)
 
@@ -138,11 +168,15 @@ def train(args):
     train_ids = torch.tensor(tokenizer.encode(train_text), dtype=torch.long)
     val_ids = torch.tensor(tokenizer.encode(val_text), dtype=torch.long)
 
+    train_block = min(config.block_size, len(train_ids) - 2)
+    val_block = min(config.block_size, len(val_ids) - 2)
+    if train_block < 2 or val_block < 2:
+        raise ValueError("training and validation splits must each contain at least three tokens")
     train_loader = make_batches(
-        train_ids, config.block_size, args.batch_size, args.seed, shuffle=True
+        train_ids, train_block, args.batch_size, args.seed, shuffle=True
     )
     val_loader = make_batches(
-        val_ids, config.block_size, args.batch_size, args.seed, shuffle=False
+        val_ids, val_block, args.batch_size, args.seed, shuffle=False
     )
 
     model = AlphaLanguageModel(config).to(device)
@@ -168,7 +202,6 @@ def train(args):
     val_loss = evaluate(model, val_loader, device)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    data_sha256 = hashlib.sha256(Path(args.data).read_bytes()).hexdigest()
     torch.save(
         {
             "model_state": model.state_dict(),
@@ -181,6 +214,8 @@ def train(args):
             "training_documents": train_documents,
             "validation_documents": validation_documents,
             "training_data_sha256": data_sha256,
+            "prepared_report_sha256": report_sha256,
+            "source_registry": audit["source_registry"],
             "parameter_count": model.parameter_count(),
             "weights_origin": "random_initialization",
         },
@@ -204,7 +239,9 @@ def train(args):
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", required=True, help="approved JSONL corpus")
+    parser.add_argument("--data", required=True, help="prepared JSONL from prepare_corpus")
+    parser.add_argument("--manifest", required=True, help="approved data-source manifest")
+    parser.add_argument("--prepared-report", default=None, help="optional audit report path")
     parser.add_argument("--output", default="checkpoints/alpha-7.1-vip.pt")
     parser.add_argument("--block-size", type=int, default=128)
     parser.add_argument("--d-model", type=int, default=128)

@@ -6,33 +6,61 @@ from argparse import Namespace
 
 import torch
 
+from alpha_vip.prepare_corpus import prepare
 from alpha_vip.train import train
 
 
 class TrainingPipelineTests(unittest.TestCase):
-    def test_one_step_training_writes_fresh_checkpoint_with_document_split(self):
+    def test_one_step_training_requires_audited_corpus_and_writes_fresh_checkpoint(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            corpus = root / "tiny.jsonl"
+            manifest = root / "manifest.json"
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "datasets": [
+                            {
+                                "id": "ci-synthetic",
+                                "url": "https://example.test/ci",
+                                "license": "CC0-1.0",
+                                "version": "fixture-v1",
+                                "approval_status": "approved",
+                                "attribution_required": False,
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            raw_corpus = root / "raw.jsonl"
             documents = [
                 "آلفا هوش مصنوعی مستقل است و آموزش باید مرحله‌ای باشد. " * 80,
                 "یادگیری ماشین به داده پاک و ارزیابی درست نیاز دارد. " * 80,
                 "مدل زبانی با پیش‌بینی توکن بعدی آموزش می‌بیند. " * 80,
                 "آزمون مستقل کیفیت و پایداری سامانه را می‌سنجد. " * 80,
             ]
-            with corpus.open("w", encoding="utf-8") as handle:
+            with raw_corpus.open("w", encoding="utf-8") as handle:
                 for index, text in enumerate(documents):
                     handle.write(
                         json.dumps(
-                            {"document_id": f"doc-{index}", "text": text},
+                            {
+                                "source_id": "ci-synthetic",
+                                "document_id": f"doc-{index}",
+                                "text": text,
+                            },
                             ensure_ascii=False,
                         )
                         + "\n"
                     )
+            prepared = root / "prepared.jsonl"
+            prepare(raw_corpus, manifest, prepared, seed=7101)
 
             checkpoint = root / "alpha-test.pt"
             args = Namespace(
-                data=str(corpus),
+                data=str(prepared),
+                manifest=str(manifest),
+                prepared_report=None,
                 output=str(checkpoint),
                 block_size=16,
                 d_model=32,
@@ -53,10 +81,34 @@ class TrainingPipelineTests(unittest.TestCase):
             self.assertEqual(saved["weights_origin"], "random_initialization")
             self.assertEqual(saved["steps"], 1)
             self.assertGreater(saved["parameter_count"], 0)
-            self.assertEqual(saved["training_documents"], 3)
+            self.assertGreater(saved["training_documents"], 0)
             self.assertEqual(saved["validation_documents"], 1)
             self.assertEqual(len(saved["training_data_sha256"]), 64)
+            self.assertEqual(len(saved["prepared_report_sha256"]), 64)
             self.assertIsNotNone(saved["validation_loss"])
+
+    def test_training_refuses_unapproved_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({"datasets": []}), encoding="utf-8")
+            prepared = root / "prepared.jsonl"
+            prepared.write_text("{}\n", encoding="utf-8")
+            report = root / "prepared.jsonl.report.json"
+            report.write_text(
+                json.dumps(
+                    {
+                        "status": "prepared_not_trained",
+                        "prepared_output_sha256": "0" * 64,
+                        "source_ids": ["unknown"],
+                        "source_registry": {"unknown": {}},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "approved datasets"):
+                from alpha_vip.train import validate_prepared_corpus
+                validate_prepared_corpus(prepared, manifest)
 
 
 if __name__ == "__main__":

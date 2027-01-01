@@ -4,6 +4,7 @@ import hashlib
 import json
 import random
 import re
+import unicodedata
 from collections import Counter
 from pathlib import Path
 
@@ -22,7 +23,7 @@ def sha256_file(path):
 
 
 def normalize_text(value):
-    text = value.translate(CHAR_TRANSLATION).replace("\ufeff", "")
+    text = unicodedata.normalize("NFC", value.translate(CHAR_TRANSLATION)).replace("\ufeff", "")
     text = re.sub(r"[\t\r\n\f\v ]+", " ", text)
     text = re.sub(r"\s*\u200c\s*", "\u200c", text)
     return text.strip()
@@ -68,8 +69,9 @@ def prepare(input_path, manifest_path, output_path, seed=7101):
             if not isinstance(item, dict):
                 raise ValueError(f"line {line_no}: expected a JSON object")
             source_id = item.get("source_id")
-            if source_id not in approved:
+            if not isinstance(source_id, str) or source_id not in approved:
                 raise ValueError(f"line {line_no}: source_id is not approved in the data manifest")
+            source_meta = approved[source_id]
             document_id = item.get("document_id")
             text = item.get("text")
             if not isinstance(document_id, str) or not document_id.strip():
@@ -77,6 +79,29 @@ def prepare(input_path, manifest_path, output_path, seed=7101):
             if not isinstance(text, str) or not text.strip():
                 rejected["empty"] += 1
                 continue
+
+            attribution = None
+            if source_meta.get("attribution_required", False):
+                record_id = item.get("source_record_id") or item.get("record_id")
+                author = item.get("author")
+                source_url = item.get("source_url")
+                record_license = item.get("license")
+                allowed_licenses = source_meta.get("allowed_record_licenses", [source_meta["license"]])
+                required_values = (record_id, author, source_url, record_license)
+                if not all(isinstance(value, str) and value.strip() for value in required_values):
+                    raise ValueError(
+                        f"line {line_no}: attribution metadata is required for this source"
+                    )
+                if record_license not in allowed_licenses:
+                    raise ValueError(
+                        f"line {line_no}: record license is not allowed by the source manifest"
+                    )
+                attribution = {
+                    "source_record_id": record_id,
+                    "author": author,
+                    "source_url": source_url,
+                    "license": record_license,
+                }
 
             normalized = normalize_text(text)
             if not normalized:
@@ -101,14 +126,15 @@ def prepare(input_path, manifest_path, output_path, seed=7101):
             group_key = f"{source_id}\0{document_id}"
             safe_document_id = hashlib.sha256(group_key.encode("utf-8")).hexdigest()
             seen_groups.add(safe_document_id)
-            records.append(
-                {
-                    "source_id": source_id,
-                    "document_id": safe_document_id,
-                    "text": normalized,
-                    "text_sha256": text_hash,
-                }
-            )
+            record = {
+                "source_id": source_id,
+                "document_id": safe_document_id,
+                "text": normalized,
+                "text_sha256": text_hash,
+            }
+            if attribution is not None:
+                record["attribution"] = attribution
+            records.append(record)
 
     if len(seen_groups) < 3:
         raise ValueError(
@@ -147,12 +173,29 @@ def prepare(input_path, manifest_path, output_path, seed=7101):
         for record in records:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
+    used_sources = sorted({record["source_id"] for record in records})
+    source_registry = {
+        source_id: {
+            key: approved[source_id].get(key)
+            for key in (
+                "url",
+                "license",
+                "version",
+                "approval_status",
+                "attribution_required",
+                "allowed_record_licenses",
+            )
+            if key in approved[source_id]
+        }
+        for source_id in used_sources
+    }
     report = {
         "schema_version": 1,
         "status": "prepared_not_trained",
         "raw_input_sha256": sha256_file(input_path),
         "prepared_output_sha256": sha256_file(output),
-        "source_ids": sorted({record["source_id"] for record in records}),
+        "source_ids": used_sources,
+        "source_registry": source_registry,
         "records_written": len(records),
         "documents_written": len(seen_groups),
         "record_counts_by_split": dict(split_records),

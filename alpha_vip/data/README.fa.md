@@ -8,7 +8,7 @@
 
 ## آماده‌سازی داده
 
-هر ردیف ورودی JSONL باید شامل \`source_id\`، \`document_id\` و \`text\` باشد. شناسهٔ منبع باید دقیقاً در manifest تأیید شده باشد. سپس:
+هر ردیف ورودی JSONL باید شامل \`source_id\`، \`document_id\` و \`text\` باشد. شناسهٔ منبع باید دقیقاً در manifest تأیید شده باشد. برای منابعی که انتساب می‌خواهند، فیلدهای شناسهٔ رکورد، نویسنده، نشانی منبع و مجوز همان رکورد نیز الزامی و در خروجی حفظ می‌شوند.
 
 \`\`\`bash
 python -m alpha_vip.prepare_corpus --input raw.jsonl --manifest alpha_vip/data/manifest.json --output prepared.jsonl
@@ -18,4 +18,10 @@ python -m alpha_vip.prepare_corpus --input raw.jsonl --manifest alpha_vip/data/m
 
 ## آموزش
 
-\`train.py\` فقط بخش‌های \`train\` و \`validation\` را می‌خواند و مجموعهٔ \`test\` را برای ارزیابی نهایی نگه می‌دارد. تقسیم خودکار جایگزین splitهای صریح، سندمحور و ثبت‌شدهٔ آماده‌سازی است. آزمون‌های CI از دادهٔ ساختگی کوچک استفاده می‌کنند و وزن محصول تولید نمی‌کنند.
+آموزش فقط با فایل آماده‌شده، گزارش ممیزی متناظر و manifest فعلی منابع تأییدشده مجاز است. هش فایل با گزارش تطبیق داده می‌شود و وضعیت تأیید مجدد منابع کنترل می‌شود:
+
+\`\`\`bash
+python -m alpha_vip.train --data prepared.jsonl --manifest alpha_vip/data/manifest.json
+\`\`\`
+
+\`train.py\` فقط بخش‌های \`train\` و \`validation\` را می‌خواند و مجموعهٔ \`test\` را برای ارزیابی نهایی نگه می‌دارد. آزمون‌های CI از دادهٔ ساختگی موقت استفاده می‌کنند و وزن محصول تولید نمی‌کنند.

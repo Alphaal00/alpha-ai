@@ -22,6 +22,7 @@ class CorpusPreparationTests(unittest.TestCase):
                                 "license": "CC0-1.0",
                                 "version": "1.0",
                                 "approval_status": "approved",
+                                "attribution_required": False,
                             }
                         ],
                     }
@@ -79,6 +80,91 @@ class CorpusPreparationTests(unittest.TestCase):
                 self.assertEqual(previous, row["split"])
             self.assertEqual({row["split"] for row in records}, {"train", "validation", "test"})
             self.assertTrue(output.with_suffix(".jsonl.report.json").is_file())
+            self.assertEqual(report["source_registry"]["licensed-source"]["license"], "CC0-1.0")
+
+    def test_preserves_per_record_attribution_for_attributed_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "manifest.json"
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "datasets": [
+                            {
+                                "id": "attributed-source",
+                                "url": "https://example.org",
+                                "license": "CC-BY-2.0-FR",
+                                "version": "2026-07-08",
+                                "approval_status": "approved",
+                                "attribution_required": True,
+                                "allowed_record_licenses": ["CC-BY-2.0-FR", "CC0-1.0"],
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            raw = root / "raw.jsonl"
+            with raw.open("w", encoding="utf-8") as handle:
+                for index in range(4):
+                    handle.write(
+                        json.dumps(
+                            {
+                                "source_id": "attributed-source",
+                                "document_id": f"doc-{index}",
+                                "source_record_id": f"sentence-{index}",
+                                "author": f"contributor-{index}",
+                                "source_url": f"https://example.org/sentence/{index}",
+                                "license": "CC-BY-2.0-FR",
+                                "text": f"جمله فارسی مستقل شماره {index} برای آزمون انتساب.",
+                            },
+                            ensure_ascii=False,
+                        )
+                        + "\n"
+                    )
+            output = root / "prepared.jsonl"
+            prepare(raw, manifest, output)
+            rows = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+            self.assertTrue(all(row["attribution"]["author"].startswith("contributor-") for row in rows))
+            self.assertTrue(all(row["attribution"]["license"] == "CC-BY-2.0-FR" for row in rows))
+
+    def test_rejects_missing_attribution_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "manifest.json"
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "datasets": [
+                            {
+                                "id": "attributed-source",
+                                "url": "https://example.org",
+                                "license": "CC-BY-2.0-FR",
+                                "version": "1",
+                                "approval_status": "approved",
+                                "attribution_required": True,
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            raw = root / "raw.jsonl"
+            with raw.open("w", encoding="utf-8") as handle:
+                for index in range(4):
+                    handle.write(
+                        json.dumps(
+                            {
+                                "source_id": "attributed-source",
+                                "document_id": f"doc-{index}",
+                                "text": f"متن آزمایشی مستقل شماره {index}",
+                            },
+                            ensure_ascii=False,
+                        )
+                        + "\n"
+                    )
+            with self.assertRaisesRegex(ValueError, "attribution metadata"):
+                prepare(raw, manifest, root / "prepared.jsonl")
 
     def test_rejects_source_not_in_approved_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
