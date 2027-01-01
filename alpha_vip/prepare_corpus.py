@@ -12,6 +12,7 @@ EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
 URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 PHONE_RE = re.compile(r"(?<!\w)(?:\+|00)?(?:[\d۰-۹٠-٩][\s().-]*){8,15}(?!\w)")
 CHAR_TRANSLATION = str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "ۀ": "هٔ"})
+LANGUAGE_TAG = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 
 
 def sha256_file(path):
@@ -73,7 +74,7 @@ def approved_sources(manifest_path):
     return approved
 
 
-def prepare(input_path, manifest_path, output_path, seed=7101):
+def prepare(input_path, manifest_path, output_path, seed=7101, evaluation_only=False):
     approved = approved_sources(manifest_path)
     records = []
     seen_hashes = set()
@@ -94,6 +95,13 @@ def prepare(input_path, manifest_path, output_path, seed=7101):
             if not isinstance(source_id, str) or source_id not in approved:
                 raise ValueError(f"line {line_no}: source_id is not approved in the data manifest")
             source_meta = approved[source_id]
+            language = item.get("language")
+            if evaluation_only:
+                if not isinstance(language, str) or not LANGUAGE_TAG.fullmatch(language):
+                    raise ValueError(f"line {line_no}: evaluation records require a valid BCP-47 language tag")
+                source_languages = source_meta.get("languages")
+                if not isinstance(source_languages, list) or language not in source_languages:
+                    raise ValueError(f"line {line_no}: language is not declared for approved source {source_id!r}")
             document_id = item.get("document_id")
             text = item.get("text")
             if not isinstance(document_id, str) or not document_id.strip():
@@ -150,6 +158,7 @@ def prepare(input_path, manifest_path, output_path, seed=7101):
             seen_groups.add(safe_document_id)
             record = {
                 "source_id": source_id,
+                "language": language if isinstance(language, str) and LANGUAGE_TAG.fullmatch(language) else "und",
                 "document_id": safe_document_id,
                 "text": normalized,
                 "text_sha256": text_hash,
@@ -165,7 +174,7 @@ def prepare(input_path, manifest_path, output_path, seed=7101):
 
     groups = sorted(seen_groups)
     random.Random(seed).shuffle(groups)
-    test_count = max(1, round(len(groups) * 0.02))
+    test_count = len(groups) if evaluation_only else max(1, round(len(groups) * 0.02)
     validation_count = max(1, round(len(groups) * 0.02))
     if test_count + validation_count >= len(groups):
         test_count = validation_count = 1
@@ -175,7 +184,7 @@ def prepare(input_path, manifest_path, output_path, seed=7101):
     split_by_group = {
         group: (
             "test"
-            if group in test_groups
+            if evaluation_only or group in test_groups
             else "validation"
             if group in validation_groups
             else "train"
@@ -216,6 +225,7 @@ def prepare(input_path, manifest_path, output_path, seed=7101):
                 "provenance_review",
                 "reviewer",
                 "reviewed_at",
+                "languages",
             )
             if key in approved[source_id]
         }
@@ -223,7 +233,7 @@ def prepare(input_path, manifest_path, output_path, seed=7101):
     }
     report = {
         "schema_version": 1,
-        "status": "prepared_not_trained",
+        "status": "prepared_for_evaluation" if evaluation_only else "prepared_not_trained",
         "raw_input_sha256": sha256_file(input_path),
         "prepared_output_sha256": sha256_file(output),
         "source_ids": used_sources,
@@ -255,8 +265,9 @@ def main():
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--seed", type=int, default=7101)
+    parser.add_argument("--evaluation-only", action="store_true", help="prepare an audited held-out evaluation set; every record must declare language")
     args = parser.parse_args()
-    print(json.dumps(prepare(args.input, args.manifest, args.output, args.seed), ensure_ascii=False, indent=2))
+    print(json.dumps(prepare(args.input, args.manifest, args.output, args.seed, args.evaluation_only), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
