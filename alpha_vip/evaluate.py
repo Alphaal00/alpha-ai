@@ -13,6 +13,7 @@ from pathlib import Path
 
 import torch
 
+from .prepare_corpus import approved_sources
 from .model import AlphaLanguageModel, ModelConfig
 from .tokenizer import AlphaBPETokenizer
 
@@ -203,7 +204,9 @@ def run_evaluation(checkpoint_path, data_path, output_path, manifest_path, repor
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", required=True)
-    parser.add_argument("--data", required=True, help="audited JSONL with text, language, document_id, split=test")\n    parser.add_argument("--manifest", required=True, help="approved source manifest for evaluation data")\n    parser.add_argument("--audit-report", default=None, help="optional evaluation audit report path")
+    parser.add_argument("--data", required=True, help="audited JSONL with text, language, document_id, split=test")
+    parser.add_argument("--manifest", required=True, help="approved source manifest for evaluation data")
+    parser.add_argument("--audit-report", default=None, help="optional evaluation audit report path")
     parser.add_argument("--output", default="reports/multilingual-evaluation.json")
     parser.add_argument("--device", default="cpu")
     return parser.parse_args()
