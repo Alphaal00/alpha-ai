@@ -10,7 +10,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from .model import AlphaLanguageModel, ModelConfig
 from .prepare_corpus import approved_sources, sha256_file
-from .tokenizer import ByteTokenizer
+from .tokenizer import AlphaBPETokenizer
 
 
 def validate_prepared_corpus(data_path, manifest_path, report_path=None):
@@ -152,7 +152,19 @@ def train(args):
     torch.manual_seed(args.seed)
 
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
+    train_text, val_text, train_documents, validation_documents = load_corpus(
+        args.data, args.seed, args.validation_fraction
+    )
+    tokenizer = AlphaBPETokenizer.train_from_text(
+        train_text,
+        vocab_size=getattr(args, "tokenizer_vocab_size", 8192),
+        min_frequency=getattr(args, "tokenizer_min_frequency", 2),
+    )
+    train_ids = torch.tensor(tokenizer.encode(train_text, add_eos=True), dtype=torch.long)
+    val_ids = torch.tensor(tokenizer.encode(val_text, add_eos=True), dtype=torch.long)
+
     config = ModelConfig(
+        vocab_size=tokenizer.vocab_size,
         block_size=args.block_size,
         d_model=args.d_model,
         n_heads=args.n_heads,
@@ -160,13 +172,6 @@ def train(args):
         dropout=args.dropout,
     )
     config.validate()
-
-    train_text, val_text, train_documents, validation_documents = load_corpus(
-        args.data, args.seed, args.validation_fraction
-    )
-    tokenizer = ByteTokenizer()
-    train_ids = torch.tensor(tokenizer.encode(train_text), dtype=torch.long)
-    val_ids = torch.tensor(tokenizer.encode(val_text), dtype=torch.long)
 
     train_block = min(config.block_size, len(train_ids) - 2)
     val_block = min(config.block_size, len(val_ids) - 2)
@@ -202,11 +207,17 @@ def train(args):
     val_loss = evaluate(model, val_loader, device)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
+    tokenizer_path = output.with_suffix(output.suffix + ".tokenizer.json")
+    tokenizer.save(tokenizer_path)
+    tokenizer_sha256 = sha256_file(tokenizer_path)
     torch.save(
         {
             "model_state": model.state_dict(),
             "config": config.__dict__,
-            "tokenizer": "utf8-byte-v1",
+            "tokenizer": "alpha-bytelevel-bpe-v1",
+            "tokenizer_file": tokenizer_path.name,
+            "tokenizer_sha256": tokenizer_sha256,
+            "tokenizer_vocab_size": tokenizer.vocab_size,
             "seed": args.seed,
             "steps": step,
             "validation_loss": val_loss,
@@ -225,6 +236,8 @@ def train(args):
         json.dumps(
             {
                 "checkpoint": str(output),
+                "tokenizer": str(tokenizer_path),
+                "tokenizer_vocab_size": tokenizer.vocab_size,
                 "steps": step,
                 "validation_loss": val_loss,
                 "parameters": model.parameter_count(),
@@ -251,6 +264,8 @@ def parse_args():
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--max-steps", type=int, default=1000)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--tokenizer-vocab-size", type=int, default=8192)
+    parser.add_argument("--tokenizer-min-frequency", type=int, default=2)
     parser.add_argument("--log-every", type=int, default=50)
     parser.add_argument("--seed", type=int, default=7101)
     parser.add_argument("--validation-fraction", type=float, default=0.05)

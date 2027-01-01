@@ -70,6 +70,8 @@ class TrainingPipelineTests(unittest.TestCase):
                 batch_size=2,
                 max_steps=1,
                 learning_rate=1e-3,
+                tokenizer_vocab_size=512,
+                tokenizer_min_frequency=1,
                 log_every=1,
                 seed=7101,
                 validation_fraction=0.25,
@@ -77,14 +79,20 @@ class TrainingPipelineTests(unittest.TestCase):
             )
             train(args)
             self.assertTrue(checkpoint.is_file())
+            tokenizer_path = root / "alpha-test.pt.tokenizer.json"
+            self.assertTrue(tokenizer_path.is_file())
             saved = torch.load(checkpoint, map_location="cpu", weights_only=False)
             self.assertEqual(saved["weights_origin"], "random_initialization")
+            self.assertEqual(saved["tokenizer"], "alpha-bytelevel-bpe-v1")
+            self.assertEqual(saved["tokenizer_file"], tokenizer_path.name)
+            self.assertEqual(saved["tokenizer_vocab_size"], saved["config"]["vocab_size"])
             self.assertEqual(saved["steps"], 1)
             self.assertGreater(saved["parameter_count"], 0)
             self.assertGreater(saved["training_documents"], 0)
             self.assertEqual(saved["validation_documents"], 1)
             self.assertEqual(len(saved["training_data_sha256"]), 64)
             self.assertEqual(len(saved["prepared_report_sha256"]), 64)
+            self.assertEqual(len(saved["tokenizer_sha256"]), 64)
             self.assertIsNotNone(saved["validation_loss"])
 
     def test_training_refuses_unapproved_manifest(self):
