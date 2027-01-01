@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "project": "ALPHA AI 7.1 VIP",
+  "status": "no_training_corpus_registered",
+  "policy": "Only datasets with documented provenance and licenses may be used. Do not commit private, personal, or unlicensed text.",
+  "datasets": []
+}
