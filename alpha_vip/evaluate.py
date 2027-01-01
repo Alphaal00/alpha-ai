@@ -119,8 +119,9 @@ def evaluate_records(model, tokenizer, records, device="cpu"):
         bucket = totals[record["language"]]
         bucket["documents"].add(record["document_id"])
         for start in range(0, len(ids) - 1, block_size):
-            x_ids = ids[start : start + block_size]
-            y_ids = ids[start + 1 : start + block_size + 1]
+            target_count = min(block_size, len(ids) - start - 1)
+            x_ids = ids[start : start + target_count]
+            y_ids = ids[start + 1 : start + target_count + 1]
             if not x_ids or not y_ids:
                 continue
             x = torch.tensor([x_ids], dtype=torch.long, device=device)
