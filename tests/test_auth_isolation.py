@@ -25,7 +25,11 @@ class OnlineEngineTests(unittest.TestCase):
     def test_chat_uses_cloud_history_and_never_creates_local_memory(self):
         cloud = FakeCloudMemory()
         with patch.object(engine, "CloudMemory", return_value=cloud), \
-             patch.object(engine, "generate", return_value="پاسخ اختصاصی ALPHA"):
+             patch.object(engine, "generate", return_value="پاسخ اختصاصی ALPHA"), \
+             patch.object(
+                 engine.alpha_agent, "run_agent",
+                 side_effect=lambda goal, context, generate_fn, search_fn: generate_fn(context),
+             ):
             reply = engine.respond(None, "سلام", "user-a")
         self.assertEqual(reply, "پاسخ اختصاصی ALPHA")
         self.assertEqual([row["role"] for row in cloud.rows], ["user", "assistant"])
@@ -34,7 +38,11 @@ class OnlineEngineTests(unittest.TestCase):
     def test_user_histories_are_isolated_in_cloud_context(self):
         cloud = FakeCloudMemory()
         with patch.object(engine, "CloudMemory", return_value=cloud), \
-             patch.object(engine, "generate", side_effect=["پاسخ الف", "پاسخ ب"]):
+             patch.object(engine, "generate", side_effect=["پاسخ الف", "پاسخ ب"]), \
+             patch.object(
+                 engine.alpha_agent, "run_agent",
+                 side_effect=lambda goal, context, generate_fn, search_fn: generate_fn(context),
+             ):
             engine.respond(None, "محرمانه الف", "user-a")
             engine.respond(None, "محرمانه ب", "user-b")
         self.assertEqual(len(cloud.history("user-a")), 2)

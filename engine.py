@@ -1,22 +1,23 @@
-"""Online-only ALPHA engine backed by ALPHA-native model weights and Supabase memory."""
+"""Online-only ALPHA engine with a bounded agent loop and Supabase memory."""
+from pathlib import Path
+
+import alpha_agent
 from alpha_lm.online_runtime import ModelUnavailable, generate, model_status
 from cloud_memory import CloudMemory, CloudMemoryError
 
-ENGINE_NAME = "ALPHA AI 6.0"
-CORE_NAME = "ALPHA-LM ONLINE VIP"
-CORE_MODE = "ONLINE_NATIVE_MODEL_CLOUD_MEMORY"
-from pathlib import Path
+ENGINE_NAME = "ALPHA AI 7.0"
+CORE_NAME = "ALPHA-LM ONLINE AGENT"
+CORE_MODE = "ONLINE_NATIVE_MODEL_AGENT_CLOUD_MEMORY"
 DATABASE_PATH = Path(__file__).with_name("alpha_auth.db")
 
 
 class EngineError(RuntimeError):
-    """The hosted ALPHA model or cloud memory is unavailable."""
+    """The hosted ALPHA model, agent, or cloud memory is unavailable."""
 
 
 def load_dotenv(path=None):
     """Load non-overriding backend environment values from an optional .env file."""
     import os
-    from pathlib import Path
     env_path = Path(path) if path else Path(__file__).with_name(".env")
     if not env_path.is_file():
         return
@@ -36,7 +37,8 @@ def get_config():
         "mode": CORE_MODE, "model": "ALPHA-LM",
         "model_ready": status["ready"], "checkpoint": status["checkpoint"],
         "device": status["device"], "reason": status.get("reason"),
-        "memory": "SUPABASE_CLOUD",
+        "memory": "SUPABASE_CLOUD", "agent": "BOUNDED_PLAN_ACT_EVALUATE",
+        "agent_ready": True,
     }
 
 
@@ -71,12 +73,17 @@ def _build_prompt(history, memories, message):
         "بدان و چیزی را جعل نکن. اگر پاسخ را نمی‌دانی، شفاف بگو.\n\n"
         "حافظه ابری مرتبط:\n" + memory_text +
         "\n\nتاریخچه ابری گفتگو:\n" + turns +
-        "\n\nپیام جدید کاربر:\n" + message + "\n\nپاسخ ALPHA:"
+        "\n\nهدف کاربر:\n" + message + "\n"
     )
 
 
+def _search_public_web(query):
+    from web_search import search_web
+    return search_web(query)
+
+
 def respond(db, message, user_id=""):
-    """Generate only with hosted ALPHA-LM and persist turns in Supabase."""
+    """Observe cloud context, plan, execute one safe tool, evaluate, and persist."""
     if not isinstance(message, str) or not message.strip():
         raise ValueError("message must be a non-empty string")
     if not isinstance(user_id, str) or not user_id.strip():
@@ -87,11 +94,17 @@ def respond(db, message, user_id=""):
         cloud.append_message(user_id, "user", message)
         history = cloud.history(user_id, limit=12)
         memories = cloud.recall(user_id, message, limit=8)
-        reply = generate(_build_prompt(history, memories, message))
+        context = _build_prompt(history, memories, message)
+        reply = alpha_agent.run_agent(
+            goal=message,
+            context=context,
+            generate_fn=generate,
+            search_fn=_search_public_web,
+        )
         if not isinstance(reply, str) or not reply.strip():
             raise EngineError("ALPHA-LM returned an empty response.")
         reply = reply.strip()
         cloud.append_message(user_id, "assistant", reply)
         return reply
-    except (ModelUnavailable, CloudMemoryError) as error:
+    except (ModelUnavailable, CloudMemoryError, alpha_agent.AgentError) as error:
         raise EngineError(str(error)) from error
