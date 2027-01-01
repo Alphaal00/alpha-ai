@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "purpose": "held_out_evaluation_only",
+  "status": "no_evaluation_sources_registered",
+  "policy": "No evaluation source is approved by this template. Complete rights, provenance, privacy, and reviewer evidence in the main manifest before preparing any evaluation corpus.",
+  "languages": [],
+  "sources": []
+}
