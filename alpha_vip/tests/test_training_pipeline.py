@@ -26,6 +26,16 @@ class TrainingPipelineTests(unittest.TestCase):
                                 "license": "CC0-1.0",
                                 "version": "fixture-v1",
                                 "approval_status": "approved",
+                                "license_url": "https://example.test/license",
+                                "rights_holder": "Synthetic CI Fixture",
+                                "snapshot_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                "acquired_at": "2026-12-01",
+                                "training_use": "allowed",
+                                "commercial_use": "allowed",
+                                "privacy_review": "passed",
+                                "provenance_review": "passed",
+                                "reviewer": "ALPHA CI fixture",
+                                "reviewed_at": "2026-12-15",
                             }
                         ],
                     }
