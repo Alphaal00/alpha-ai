@@ -32,3 +32,7 @@ python -m alpha_vip.prepare_corpus --input raw.jsonl --manifest alpha_vip/data/m
 python -m alpha_vip.train --data prepared.jsonl --manifest alpha_vip/data/manifest.json --output checkpoints/alpha-7.1-vip.pt
 \`\`\`
 مدل و tokenizer هر دو تازه ساخته می‌شوند. برای ادامهٔ آموزش از checkpoint قبلی، همان داده و manifest را نگه دارید و مسیر checkpoint را با `--resume` بدهید؛ ادامه فقط با تطبیق hash داده، گزارش، منبع، tokenizer و تنظیمات مدل پذیرفته می‌شود. CI از پیکرهٔ ساختگی موقت فقط برای آزمون نرم‌افزار استفاده می‌کند و وزن یا دادهٔ محصول تولید نمی‌کند.
+
+## ارزیابی مستقل چندزبانه
+
+چارچوب سنجش فارسی و زبان‌های دیگر با برچسب‌های BCP-47، گزارش جداگانهٔ هر زبان، میانگین زیان توکن و perplexity در [راهنمای ارزیابی چندزبانه](EVALUATION_MULTILINGUAL.fa.md) مستند شده است. اجرای ابزار: `python -m alpha_vip.evaluate --help`. این ابزار فقط پس از آماده‌شدن checkpoint آموزش‌دیده و دادهٔ آزمون مجاز قابل استفاده است.
