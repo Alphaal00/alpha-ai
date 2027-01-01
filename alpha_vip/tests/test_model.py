@@ -42,6 +42,28 @@ class AlphaVipTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.model(torch.zeros((1, 17), dtype=torch.long))
 
+
+    def test_forward_rejects_invalid_input_contracts(self):
+        with self.assertRaisesRegex(ValueError, "rank-2"):
+            self.model(torch.ones(12, dtype=torch.long))
+        with self.assertRaisesRegex(ValueError, "torch.long"):
+            self.model(torch.ones((1, 4), dtype=torch.float32))
+        with self.assertRaisesRegex(ValueError, "vocabulary"):
+            self.model(torch.full((1, 4), 257, dtype=torch.long))
+        with self.assertRaisesRegex(ValueError, "same shape"):
+            self.model(torch.ones((1, 4), dtype=torch.long), torch.ones((1, 3), dtype=torch.long))
+        with self.assertRaisesRegex(ValueError, "vocabulary"):
+            self.model(torch.ones((1, 4), dtype=torch.long), torch.full((1, 4), 257, dtype=torch.long))
+
+    def test_generation_rejects_negative_token_count(self):
+        with self.assertRaisesRegex(ValueError, "non-negative"):
+            self.model.generate(torch.ones((1, 2), dtype=torch.long), max_new_tokens=-1)
+
+    def test_generation_zero_tokens_returns_prefix_unchanged(self):
+        prefix = torch.tensor([[1, 2, 3]], dtype=torch.long)
+        result = self.model.generate(prefix.clone(), max_new_tokens=0)
+        self.assertTrue(torch.equal(result, prefix))
+
     def test_bpe_roundtrip_and_saved_tokenizer(self):
         sample = "ALPHA هوش مصنوعی مستقل است. آموزش فارسی از صفر آغاز می‌شود."
         tokenizer = AlphaBPETokenizer.train_from_text(
