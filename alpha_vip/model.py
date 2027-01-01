@@ -103,13 +103,62 @@ class AlphaLanguageModel(nn.Module):
         return logits, loss
 
     @torch.no_grad()
-    def generate(self, input_ids, max_new_tokens=80):
+    def generate(
+        self,
+        input_ids,
+        max_new_tokens=80,
+        temperature=1.0,
+        top_k=None,
+        top_p=1.0,
+        eos_id=None,
+    ):
+        """Generate tokens with temperature, top-k/top-p sampling and optional EOS stop."""
+        if input_ids.ndim != 2 or input_ids.size(0) < 1 or input_ids.size(1) < 1:
+            raise ValueError("input_ids must be a non-empty [batch, sequence] tensor")
+        if max_new_tokens < 0:
+            raise ValueError("max_new_tokens must be non-negative")
+        if temperature <= 0:
+            raise ValueError("temperature must be greater than zero")
+        if top_k is not None and top_k < 1:
+            raise ValueError("top_k must be a positive integer or None")
+        if not 0.0 < top_p <= 1.0:
+            raise ValueError("top_p must be in the interval (0, 1]")
+        if eos_id is not None and not 0 <= int(eos_id) < self.config.vocab_size:
+            raise ValueError("eos_id is outside the configured vocabulary")
+
         self.eval()
+        finished = torch.zeros(input_ids.size(0), dtype=torch.bool, device=input_ids.device)
         for _ in range(max_new_tokens):
             context = input_ids[:, -self.config.block_size:]
             logits, _ = self(context)
-            next_id = torch.multinomial(torch.softmax(logits[:, -1, :], dim=-1), num_samples=1)
+            next_logits = logits[:, -1, :] / float(temperature)
+
+            if top_k is not None:
+                k = min(int(top_k), next_logits.size(-1))
+                threshold = torch.topk(next_logits, k, dim=-1).values[:, -1, None]
+                next_logits = next_logits.masked_fill(next_logits < threshold, float("-inf"))
+
+            if top_p < 1.0:
+                sorted_logits, sorted_indices = torch.sort(next_logits, descending=True, dim=-1)
+                sorted_probs = torch.softmax(sorted_logits, dim=-1)
+                cumulative_probs = torch.cumsum(sorted_probs, dim=-1)
+                remove_sorted = cumulative_probs > top_p
+                remove_sorted[..., 1:] = remove_sorted[..., :-1].clone()
+                remove_sorted[..., 0] = False
+                remove_indices = torch.zeros_like(remove_sorted).scatter(
+                    -1, sorted_indices, remove_sorted
+                )
+                next_logits = next_logits.masked_fill(remove_indices, float("-inf"))
+
+            probabilities = torch.softmax(next_logits, dim=-1)
+            next_id = torch.multinomial(probabilities, num_samples=1)
+            if eos_id is not None:
+                eos_tensor = torch.full_like(next_id, int(eos_id))
+                next_id = torch.where(finished[:, None], eos_tensor, next_id)
+                finished = finished | next_id.squeeze(-1).eq(int(eos_id))
             input_ids = torch.cat((input_ids, next_id), dim=1)
+            if eos_id is not None and bool(finished.all()):
+                break
         return input_ids
 
     def parameter_count(self):
