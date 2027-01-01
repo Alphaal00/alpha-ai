@@ -2,15 +2,15 @@
 
 import json
 import os
-import sqlite3
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import engine
 import auth_service
 import email_hook
+from cloud_memory import CloudMemory, CloudMemoryError
 
 UI_PATH = Path(__file__).with_name("ui_6.html")
 LANDING_PATH = Path(__file__).with_name("download.html")
@@ -226,25 +226,31 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if path == "/health":
+            config = engine.get_config()
+            self._send_json(
+                200 if config["model_ready"] else 503,
+                {
+                    "engine": engine.ENGINE_NAME,
+                    "status": "online" if config["model_ready"] else "degraded",
+                    "core": engine.CORE_NAME,
+                    "mode": config["mode"],
+                    "memory": config["memory"],
+                    "model": config["model"],
+                    "model_ready": config["model_ready"],
+                    "model_reason": config["reason"],
+                },
+            )
+            return
+        if path == "/memory":
             try:
-                with closing(engine.connect_db()) as db:
-                    engine.initialize_database(db)
-                    message_count = db.execute(
-                        "SELECT COUNT(*) FROM messages"
-                    ).fetchone()[0]
-                self._send_json(
-                    200,
-                    {
-                        "engine": engine.ENGINE_NAME,
-                        "status": "online",
-                        "core": "ALPHA CORE 6.0: ONLINE",
-                        "sqlite_memory": "ACTIVE",
-                        "model": engine.get_config()["model"],
-                        "message_count": message_count,
-                    },
-                )
-            except sqlite3.Error:
-                self._send_json(503, {"engine": engine.ENGINE_NAME, "status": "unhealthy"})
+                user = auth_service.authenticate(self._bearer_token())
+                query = parse_qs(urlsplit(self.path).query).get("q", [""])[0]
+                memories = CloudMemory().list_memories(user["id"], query_text=query)
+                self._send_json(200, {"memories": memories})
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except CloudMemoryError as error:
+                self._send_json(503, {"error": str(error)})
             return
         if path == "/auth/me":
             try:
@@ -286,8 +292,29 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
                 self._handle_auth_post(path, payload)
             except auth_service.AuthError as error:
                 self._send_auth_error(error)
-            except sqlite3.Error:
-                self._send_json(500, {"error": "Could not access authentication storage."})
+            return
+        if path in ("/memory", "/memory/clear"):
+            try:
+                user = auth_service.authenticate(self._bearer_token())
+                payload = self._read_json_body()
+                if payload is None:
+                    return
+                cloud = CloudMemory()
+                if path == "/memory/clear":
+                    cloud.forget_all(user["id"])
+                    self._send_json(200, {"deleted": True})
+                    return
+                memory_id = cloud.remember(
+                    user_id=user["id"], content=payload.get("content"),
+                    category=payload.get("category", "general"),
+                )
+                self._send_json(201, {"saved": True, "id": memory_id})
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except CloudMemoryError as error:
+                self._send_json(503, {"error": str(error)})
+            except (ValueError, TypeError) as error:
+                self._send_json(400, {"error": str(error)})
             return
         if path != "/chat":
             self._send_json(404, {"error": "Not found."})
@@ -313,9 +340,6 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             return
         except ValueError as error:
             self._send_json(400, {"error": str(error)})
-            return
-        except sqlite3.Error:
-            self._send_json(500, {"error": "Could not access the conversation memory."})
             return
         self._send_json(200, {"engine": engine.ENGINE_NAME, "reply": reply})
 

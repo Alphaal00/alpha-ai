@@ -1,62 +1,60 @@
-import sqlite3
 import unittest
+from unittest.mock import patch
 
 import engine
 
 
-class UserMemoryIsolationTests(unittest.TestCase):
-    def setUp(self):
-        self.db = sqlite3.connect(":memory:")
-        engine.initialize_database(self.db)
+class FakeCloudMemory:
+    def __init__(self):
+        self.rows = []
 
-    def tearDown(self):
-        self.db.close()
+    def append_message(self, user_id, role, content):
+        self.rows.append({"user_id": user_id, "role": role, "content": content})
 
-    def test_notes_and_message_counts_are_scoped_to_user(self):
-        self.assertEqual(
-            engine.respond(self.db, "یادداشت خصوصی الف", "user-a"),
-            "یادداشت در حافظه SQLite محلی ذخیره شد.",
-        )
-        self.assertEqual(
-            engine.respond(self.db, "یادداشت خصوصی ب", "user-b"),
-            "یادداشت در حافظه SQLite محلی ذخیره شد.",
-        )
+    def history(self, user_id, limit=12):
+        return [
+            {"role": row["role"], "content": row["content"]}
+            for row in self.rows if row["user_id"] == user_id
+        ][-limit:]
 
-        self.assertIn("خصوصی الف", engine.respond(self.db, "حافظه", "user-a"))
-        self.assertNotIn("خصوصی ب", engine.respond(self.db, "حافظه", "user-a"))
-        self.assertIn("خصوصی ب", engine.respond(self.db, "حافظه", "user-b"))
-        self.assertNotIn("خصوصی الف", engine.respond(self.db, "حافظه", "user-b"))
+    def recall(self, user_id, query_text, limit=8):
+        return []
 
-        status_a = engine.respond(self.db, "وضعیت", "user-a")
-        status_b = engine.respond(self.db, "وضعیت", "user-b")
-        self.assertIn("TOTAL MESSAGES: 7", status_a)
-        self.assertIn("TOTAL MESSAGES: 7", status_b)
 
-    def test_existing_database_migration_keeps_legacy_rows_unassigned(self):
-        legacy = sqlite3.connect(":memory:")
-        legacy.executescript(
-            """
-            CREATE TABLE messages (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                role TEXT NOT NULL,
-                content TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-            CREATE TABLE notes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                content TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-            INSERT INTO notes (content) VALUES ('legacy private note');
-            """
-        )
-        engine.initialize_database(legacy)
-        self.assertEqual(
-            legacy.execute("SELECT user_id FROM notes").fetchone()[0],
-            "",
-        )
-        self.assertNotIn("legacy private note", engine.respond(legacy, "حافظه", "user-a"))
-        legacy.close()
+class OnlineEngineTests(unittest.TestCase):
+    def test_chat_uses_cloud_history_and_never_creates_local_memory(self):
+        cloud = FakeCloudMemory()
+        with patch.object(engine, "CloudMemory", return_value=cloud), \
+             patch.object(engine, "generate", return_value="پاسخ اختصاصی ALPHA"):
+            reply = engine.respond(None, "سلام", "user-a")
+        self.assertEqual(reply, "پاسخ اختصاصی ALPHA")
+        self.assertEqual([row["role"] for row in cloud.rows], ["user", "assistant"])
+        self.assertTrue(all(row["user_id"] == "user-a" for row in cloud.rows))
+
+    def test_user_histories_are_isolated_in_cloud_context(self):
+        cloud = FakeCloudMemory()
+        with patch.object(engine, "CloudMemory", return_value=cloud), \
+             patch.object(engine, "generate", side_effect=["پاسخ الف", "پاسخ ب"]):
+            engine.respond(None, "محرمانه الف", "user-a")
+            engine.respond(None, "محرمانه ب", "user-b")
+        self.assertEqual(len(cloud.history("user-a")), 2)
+        self.assertEqual(len(cloud.history("user-b")), 2)
+        self.assertNotIn("محرمانه ب", str(cloud.history("user-a")))
+        self.assertNotIn("محرمانه الف", str(cloud.history("user-b")))
+
+    def test_missing_user_id_is_rejected(self):
+        with self.assertRaises(ValueError):
+            engine.respond(None, "سلام", "")
+
+    def test_local_database_initialization_is_noop(self):
+        import sqlite3
+        db = sqlite3.connect(":memory:")
+        engine.initialize_database(db)
+        tables = db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+        self.assertEqual(tables, [])
+        db.close()
 
 
 if __name__ == "__main__":

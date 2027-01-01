@@ -6,10 +6,27 @@ import auth_service
 
 
 class AuthServiceTests(unittest.TestCase):
+    class FakeRateLimiter:
+        def __init__(self):
+            self.counts = {}
+        def check(self, fingerprint, action, window_start, maximum):
+            key = (fingerprint, action)
+            current = self.counts.get(key, 0)
+            if current >= maximum:
+                return False
+            self.counts[key] = current + 1
+            return True
+
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
+        self.rate_limiter = self.FakeRateLimiter()
+        self.rate_limit_patch = patch.object(
+            auth_service, "CloudRateLimiter", return_value=self.rate_limiter
+        )
+        self.rate_limit_patch.start()
 
     def tearDown(self):
+        self.rate_limit_patch.stop()
         self.db.close()
 
     def test_email_validation_normalizes_and_rejects_invalid_addresses(self):
@@ -150,8 +167,20 @@ class AuthServiceTests(unittest.TestCase):
             auth_service.login(self.db, "user@example.com", "wrong", "127.0.0.1")
         self.assertEqual(raised.exception.status, 401)
 
+    @patch("auth_service.CloudRateLimiter")
     @patch("auth_service._provider_request")
-    def test_login_rate_limit_caps_repeated_attempts(self, provider):
+    def test_login_rate_limit_caps_repeated_attempts(self, provider, limiter_class):
+        class FakeLimiter:
+            def __init__(self):
+                self.counts = {}
+            def check(self, fingerprint, action, window_start, maximum):
+                key = (fingerprint, action)
+                current = self.counts.get(key, 0)
+                if current >= maximum:
+                    return False
+                self.counts[key] = current + 1
+                return True
+        limiter_class.return_value = FakeLimiter()
         provider.return_value = {
             "user": {
                 "id": "user-a",

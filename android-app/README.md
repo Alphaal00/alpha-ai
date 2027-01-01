@@ -2,7 +2,7 @@
 
 This is a native Android client for the ALPHA AI Python service. It uses
 Android's built-in UI and networking APIs; it has no third-party runtime
-libraries. The Groq API key stays on the backend and must never be added to the
+libraries. The ALPHA-LM checkpoint and Supabase service-role key stay on the backend and must never be added to the
 Android project.
 
 ## Requirements
@@ -25,9 +25,9 @@ gradle :app:installDebug
 ```
 
 For Android Studio, set `API_BASE_URL` in the Gradle run environment or pass
-it as a Gradle project property to use another HTTPS server. The local offline
-mode remains available when the backend cannot be reached. Plain HTTP
-endpoints are rejected; Android cleartext traffic is disabled.
+it as a Gradle project property to use another HTTPS server. No offline AI
+mode is provided; chat is unavailable when the backend cannot be reached.
+Plain HTTP endpoints are rejected; Android cleartext traffic is disabled.
 
 ## Test-only CI output
 
@@ -108,11 +108,4 @@ the build workflow.
 
 ## Backend and privacy requirements
 
-Chat requests require a verified Supabase session and the backend scopes
-messages and notes to the authenticated user. Keep the service behind HTTPS
-with provider-spend limits, request rate limits, monitoring, and an
-abuse-response plan at the hosting or reverse-proxy layer. The bundled sample
-server is not a complete public-service security boundary. The backend stores
-chat messages and notes in SQLite; Groq receives the conversation history and
-saved-note context for model replies. Review and publish `PRIVACY.md` with a
-real contact address and public URL before Play submission.
+Chat requests require a verified Supabase session. Conversation history and saved memories are stored in Supabase Postgres and scoped to the authenticated user. The hosted backend runs ALPHA-native ALPHA-LM inference; it does not use a third-party AI model API. Keep the service behind HTTPS with request rate limits, monitoring, and an abuse-response plan at the hosting or reverse-proxy layer. Review and publish `PRIVACY.md` with a real contact address and public URL before Play submission.
