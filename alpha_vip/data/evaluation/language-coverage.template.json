@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "scope": "global_language_coverage",
+  "status": "not_assessed",
+  "policy": "An empty registry means no language is validated. Add an entry only after a lawful, representative evaluation set and qualified review exist.",
+  "language_entries": [],
+  "entry_template": {
+    "language": "fa",
+    "language_name": "Persian",
+    "script": "Arab",
+    "region_or_variant": "fa-IR",
+    "source_ids": [],
+    "evaluation_data_sha256": null,
+    "document_count": 0,
+    "token_count": 0,
+    "native_reviewers": 0,
+    "human_scores": {},
+    "status": "not_assessed",
+    "limitations": []
+  }
+}
