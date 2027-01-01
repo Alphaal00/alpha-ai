@@ -174,10 +174,14 @@ def prepare(input_path, manifest_path, output_path, seed=7101, evaluation_only=F
 
     groups = sorted(seen_groups)
     random.Random(seed).shuffle(groups)
-    test_count = len(groups) if evaluation_only else max(1, round(len(groups) * 0.02)
-    validation_count = max(1, round(len(groups) * 0.02))
-    if test_count + validation_count >= len(groups):
-        test_count = validation_count = 1
+    if evaluation_only:
+        test_count = len(groups)
+        validation_count = 0
+    else:
+        test_count = max(1, round(len(groups) * 0.02))
+        validation_count = max(1, round(len(groups) * 0.02))
+        if test_count + validation_count >= len(groups):
+            test_count = validation_count = 1
 
     test_groups = set(groups[:test_count])
     validation_groups = set(groups[test_count : test_count + validation_count])
