@@ -9,3 +9,5 @@ android-app/**/build/
 android-app/local.properties
 *.jks
 *.keystore
+
+/target/
