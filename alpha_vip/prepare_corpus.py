@@ -30,23 +30,45 @@ def normalize_text(value):
 
 
 def approved_sources(manifest_path):
+    """Accept only sources with complete provenance, rights, privacy, and review evidence."""
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     datasets = manifest.get("datasets")
     if not isinstance(datasets, list) or not datasets:
         raise ValueError("manifest has no approved datasets; training data is not authorized")
+
+    required_strings = (
+        "id", "url", "license", "license_url", "rights_holder", "version",
+        "snapshot_sha256", "acquired_at", "reviewer", "reviewed_at",
+    )
     approved = {}
     for item in datasets:
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or item.get("approval_status") != "approved":
             continue
-        required = ("id", "url", "license", "version")
-        if (
-            item.get("approval_status") == "approved"
-            and all(isinstance(item.get(key), str) and item[key].strip() for key in required)
-        ):
-            approved[item["id"]] = item
+        missing = [
+            key for key in required_strings
+            if not isinstance(item.get(key), str) or not item[key].strip()
+        ]
+        if missing:
+            raise ValueError(
+                f"approved source {item.get('id', '<unknown>')!r} is missing required evidence: "
+                + ", ".join(missing)
+            )
+        if not re.fullmatch(r"[0-9a-f]{64}", item["snapshot_sha256"]):
+            raise ValueError(f"source {item['id']!r} has an invalid snapshot_sha256")
+        for field in ("training_use", "commercial_use"):
+            if item.get(field) != "allowed":
+                raise ValueError(f"source {item['id']!r} is not cleared for {field}")
+        for field in ("privacy_review", "provenance_review"):
+            if item.get(field) != "passed":
+                raise ValueError(f"source {item['id']!r} has not passed {field}")
+        if item["id"] in approved:
+            raise ValueError(f"duplicate dataset id in manifest: {item['id']!r}")
+        approved[item["id"]] = item
+
     if not approved:
         raise ValueError(
-            "no dataset has approval_status='approved' with id, url, license, and version"
+            "no dataset has complete approval evidence for provenance, license, "
+            "commercial training, and privacy"
         )
     return approved
 
@@ -184,6 +206,16 @@ def prepare(input_path, manifest_path, output_path, seed=7101):
                 "approval_status",
                 "attribution_required",
                 "allowed_record_licenses",
+                "license_url",
+                "rights_holder",
+                "snapshot_sha256",
+                "acquired_at",
+                "training_use",
+                "commercial_use",
+                "privacy_review",
+                "provenance_review",
+                "reviewer",
+                "reviewed_at",
             )
             if key in approved[source_id]
         }
