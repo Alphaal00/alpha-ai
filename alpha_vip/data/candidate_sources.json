@@ -74,6 +74,29 @@
       "status": "blocked_pending_sharealike_attribution_and_revision_audit",
       "notes": "Exclude media and non-text assets. Track page revision and contributor attribution. Review ShareAlike/GFDL implications for model training and distribution before any use.",
       "attribution_required": true
+    },
+    {
+      "id": "OpenITI Corpus",
+      "url": "https://openiti.org/documentation/",
+      "language": [
+        "fa",
+        "ar"
+      ],
+      "type": "historical_text",
+      "reported_license": "CC-BY-NC-SA-4.0 for OpenITI corpus releases",
+      "status": "not_approved_for_commercial_product",
+      "notes": "OpenITI says historical texts are generally public domain and removes copyrighted editorial material, but corpus releases are published under CC BY-NC-SA 4.0. Do not use the corpus release for a commercial ALPHA product without separate permission or a verified alternative rights path."
+    },
+    {
+      "id": "Ganjoor Persian literature",
+      "url": "https://ganjoor.net/faq",
+      "language": [
+        "fa"
+      ],
+      "type": "literary_text",
+      "reported_license": "No blanket corpus-wide reuse license established",
+      "status": "blocked_pending_work_and_edition_level_rights_audit",
+      "notes": "Ganjoor explicitly warns that free access does not establish copyright freedom. Review each work, source edition, editor/compilation rights, and provenance; exclude recordings and other media unless separately licensed."
     }
   ]
 }
