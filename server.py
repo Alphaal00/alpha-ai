@@ -6,11 +6,14 @@ import sqlite3
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import engine
+import online_layer
 import auth_service
 import email_hook
+import alpha_secure_store
+from alpha_memory import AlphaMemory
 
 UI_PATH = Path(__file__).with_name("ui_6.html")
 LANDING_PATH = Path(__file__).with_name("download.html")
@@ -229,9 +232,6 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             try:
                 with closing(engine.connect_db()) as db:
                     engine.initialize_database(db)
-                    message_count = db.execute(
-                        "SELECT COUNT(*) FROM messages"
-                    ).fetchone()[0]
                 self._send_json(
                     200,
                     {
@@ -240,11 +240,37 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
                         "core": "ALPHA CORE 6.0: ONLINE",
                         "sqlite_memory": "ACTIVE",
                         "model": engine.get_config()["model"],
-                        "message_count": message_count,
+                        "online_layer": online_layer.status(),
                     },
                 )
             except sqlite3.Error:
                 self._send_json(503, {"engine": engine.ENGINE_NAME, "status": "unhealthy"})
+            return
+        if path == "/secure-memory":
+            try:
+                token = self._bearer_token()
+                user = auth_service.authenticate(token)
+                memories = alpha_secure_store.list_memories(user["id"], token)
+                self._send_json(200, {"memories": memories})
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except alpha_secure_store.SecureStoreError as error:
+                self._send_json(503, {"error": str(error)})
+            except (ValueError, sqlite3.Error):
+                self._send_json(500, {"error": "Could not read encrypted ALPHA memory."})
+            return
+        if path == "/memory":
+            try:
+                user = auth_service.authenticate(self._bearer_token())
+                query = parse_qs(urlsplit(self.path).query).get("q", [""])[0]
+                memories = AlphaMemory(engine.DATABASE_PATH).recall(
+                    query=query, user_id=user["id"], limit=50
+                )
+                self._send_json(200, {"memories": memories})
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except (sqlite3.Error, ValueError):
+                self._send_json(500, {"error": "Could not read this account's memory."})
             return
         if path == "/auth/me":
             try:
@@ -289,6 +315,56 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             except sqlite3.Error:
                 self._send_json(500, {"error": "Could not access authentication storage."})
             return
+        if path == "/secure-memory":
+            try:
+                token = self._bearer_token()
+                user = auth_service.authenticate(token)
+                payload = self._read_json_body()
+                if payload is None:
+                    return
+                memory_id = alpha_secure_store.save_memory(
+                    user["id"], token, payload.get("content"),
+                    payload.get("category", "general")
+                )
+                self._send_json(201, {"id": memory_id, "encrypted": True})
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except alpha_secure_store.SecureStoreError as error:
+                self._send_json(503, {"error": str(error)})
+            except (ValueError, TypeError) as error:
+                self._send_json(400, {"error": str(error)})
+            return
+        if path in ("/memory", "/memory/clear"):
+            try:
+                user = auth_service.authenticate(self._bearer_token())
+                if path == "/memory/clear":
+                    removed = AlphaMemory(engine.DATABASE_PATH).forget_all(user_id=user["id"])
+                    with closing(engine.connect_db()) as db:
+                        engine.initialize_database(db)
+                        db.execute("DELETE FROM notes WHERE user_id = ?", (user["id"],))
+                        db.commit()
+                    self._send_json(200, {"deleted": removed})
+                    return
+                payload = self._read_json_body()
+                if payload is None:
+                    return
+                content = payload.get("content")
+                if not isinstance(content, str) or not content.strip():
+                    self._send_json(400, {"error": "A non-empty content string is required."})
+                    return
+                memory_id = AlphaMemory(engine.DATABASE_PATH).remember(
+                    content,
+                    user_id=user["id"],
+                    category=payload.get("category", "general"),
+                    source="user",
+                    memory_key=payload.get("memory_key"),
+                )
+                self._send_json(201, {"id": memory_id})
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except (sqlite3.Error, ValueError, TypeError) as error:
+                self._send_json(400, {"error": str(error)})
+            return
         if path != "/chat":
             self._send_json(404, {"error": "Not found."})
             return
@@ -318,6 +394,52 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
             self._send_json(500, {"error": "Could not access the conversation memory."})
             return
         self._send_json(200, {"engine": engine.ENGINE_NAME, "reply": reply})
+
+    def do_DELETE(self):
+        path = urlsplit(self.path).path
+        if path == "/secure-memory" or path.startswith("/secure-memory/"):
+            try:
+                token = self._bearer_token()
+                user = auth_service.authenticate(token)
+                if path == "/secure-memory":
+                    removed = alpha_secure_store.delete_all_memories(user["id"], token)
+                    self._send_json(200, {"deleted": removed})
+                    return
+                memory_id = path.rsplit("/", 1)[-1]
+                removed = alpha_secure_store.delete_memory(memory_id, user["id"], token)
+                self._send_json(200 if removed else 404, {"deleted": removed})
+            except auth_service.AuthError as error:
+                self._send_auth_error(error)
+            except alpha_secure_store.SecureStoreError as error:
+                self._send_json(503, {"error": str(error)})
+            except ValueError as error:
+                self._send_json(400, {"error": str(error)})
+            return
+        if path != "/memory" and not path.startswith("/memory/"):
+            self._send_json(404, {"error": "Not found."})
+            return
+        try:
+            user = auth_service.authenticate(self._bearer_token())
+            if path == "/memory":
+                removed = AlphaMemory(engine.DATABASE_PATH).forget_all(user_id=user["id"])
+                with closing(engine.connect_db()) as db:
+                    engine.initialize_database(db)
+                    db.execute("DELETE FROM notes WHERE user_id = ?", (user["id"],))
+                    db.commit()
+                self._send_json(200, {"deleted": removed})
+                return
+            memory_id = path.rsplit("/", 1)[-1]
+            if not memory_id.isdigit():
+                self._send_json(400, {"error": "Memory id must be numeric."})
+                return
+            removed = AlphaMemory(engine.DATABASE_PATH).forget(
+                int(memory_id), user_id=user["id"]
+            )
+            self._send_json(200 if removed else 404, {"deleted": removed})
+        except auth_service.AuthError as error:
+            self._send_auth_error(error)
+        except (sqlite3.Error, ValueError):
+            self._send_json(500, {"error": "Could not update this account's memory."})
 
     def log_message(self, format_string, *args):
         super().log_message(format_string, *args)

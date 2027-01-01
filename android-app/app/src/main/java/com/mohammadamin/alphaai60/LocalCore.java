@@ -49,10 +49,16 @@ final class LocalCore extends SQLiteOpenHelper {
         }
         String message = input.trim();
         SQLiteDatabase db = getWritableDatabase();
-        if (neuralCore == null) neuralCore = new NeuralIntentCore(db);
         saveMessage(db, "user", message);
+
+        // Prefer the shared Rust engine when its Android JNI library is packaged.
+        // Train/use the legacy Java classifier only as a compatibility fallback.
+        if (!NativeAlphaCore.isAvailable() && neuralCore == null) {
+            neuralCore = new NeuralIntentCore(db);
+        }
         String clean = normalize(message);
-        NeuralIntentCore.Prediction prediction = neuralCore.predict(message);
+        NeuralIntentCore.Prediction prediction =
+                neuralCore == null ? null : neuralCore.predict(message);
         String answer;
 
         if (clean.equals("وضعیت") || clean.equals("status")) {
@@ -63,7 +69,10 @@ final class LocalCore extends SQLiteOpenHelper {
             } finally {
                 cursor.close();
             }
-            answer = "ALPHA CORE 6.0: فعال\nحالت: کاملاً آفلاین\nحافظه SQLite: فعال\nشبکه عصبی محلی: آموزش‌دیده برای ۵ نیت\nتعداد پیام‌ها: " + count;
+            String nativeStatus = NativeAlphaCore.isAvailable()
+                    ? "فعال" : "در دسترس نیست؛ حالت سازگاری Java فعال است";
+            answer = "ALPHA CORE 7.0.0: فعال\nپردازش مشترک Rust: " + nativeStatus
+                    + "\nحالت: آفلاین\nحافظه SQLite: فعال\nتعداد پیام‌ها: " + count;
         } else if (clean.equals("حافظه") || clean.equals("memory")) {
             answer = readNotes(db);
         } else if (clean.startsWith("یادداشت ") || clean.startsWith("note ")) {
@@ -80,6 +89,10 @@ final class LocalCore extends SQLiteOpenHelper {
         } else if (clean.equals("پاک کردن حافظه")) {
             db.delete("notes", null, null);
             answer = "یادداشت‌های محلی پاک شدند.";
+        } else if (NativeAlphaCore.isAvailable()) {
+            String nativeAnswer = NativeAlphaCore.process(message);
+            answer = nativeAnswer != null ? nativeAnswer
+                    : "هسته مشترک پیام را پردازش نکرد؛ داده در حافظه گفتگو باقی ماند.";
         } else if (prediction != null && prediction.confidence >= 0.78
                 && "greeting".equals(prediction.label)) {
             answer = "سلام! من ALPHA CORE هستم؛ شبکه عصبی محلی و حافظه SQLite روی همین دستگاه فعال‌اند.";

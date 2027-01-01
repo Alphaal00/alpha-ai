@@ -1,0 +1,134 @@
+name: ALPHA AI 7 multi-platform core validation
+
+on:
+  push:
+    branches:
+      - alpha-v7-foundation
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  rust-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Test shared core and platform FFI crates
+        run: cargo test --manifest-path core/Cargo.toml --workspace --locked
+      - name: Build core and desktop CLI
+        run: cargo build --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli
+      - name: Build desktop FFI library
+        run: cargo build --manifest-path core/Cargo.toml --package alpha-core-desktop-ffi --release --locked
+      - name: Verify desktop CLI version
+        run: cargo run --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli -- --version
+
+  android-jni:
+    runs-on: ubuntu-latest
+    needs: rust-core
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Install Android SDK, NDK, and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager_path="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager_path" ]]; then
+            sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -mindepth 3 -maxdepth 3 -type f -name sdkmanager -print -quit)"
+          fi
+          if [[ -z "$sdkmanager_path" || ! -x "$sdkmanager_path" ]]; then
+            echo "Could not find sdkmanager under ANDROID_HOME/cmdline-tools." >&2
+            exit 1
+          fi
+          "$sdkmanager_path" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install Android Rust targets
+        run: rustup target add armv7-linux-androideabi aarch64-linux-android i686-linux-android x86_64-linux-android
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: Build Rust shared libraries for Android ABIs
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          cargo ndk \
+            -t armeabi-v7a -t arm64-v8a -t x86 -t x86_64 \
+            -o "$GITHUB_WORKSPACE/android-app/app/src/main/jniLibs" \
+            --platform 23 build --release --locked
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            test -s "$GITHUB_WORKSPACE/android-app/app/src/main/jniLibs/$abi/libalpha_core_android.so"
+          done
+        working-directory: core/alpha-android-ffi
+      - name: Build Android debug APK and run unit tests
+        working-directory: android-app
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Upload Android integration APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-ai-7-android-debug
+          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  apple-ios:
+    runs-on: macos-15
+    needs: rust-core
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Apple Rust targets
+        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - name: Build iOS device static library
+        run: cargo build --manifest-path core/alpha-apple-ffi/Cargo.toml --release --locked --target aarch64-apple-ios
+      - name: Build iOS simulator static library
+        run: cargo build --manifest-path core/alpha-apple-ffi/Cargo.toml --release --locked --target aarch64-apple-ios-sim
+      - name: Type-check Swift adapter
+        run: swiftc -typecheck platforms/apple/AlphaCoreAdapter.swift
+      - name: Assemble iOS XCFramework
+        run: |
+          xcodebuild -create-xcframework \
+            -library core/target/aarch64-apple-ios/release/libalpha_core_apple.a \
+            -headers core/alpha-core/include \
+            -library core/target/aarch64-apple-ios-sim/release/libalpha_core_apple.a \
+            -headers core/alpha-core/include \
+            -output "$RUNNER_TEMP/AlphaCore.xcframework"
+      - name: Upload iOS native framework
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-ai-7-ios-xcframework
+          path: ${{ runner.temp }}/AlphaCore.xcframework
+          if-no-files-found: error
+          retention-days: 14
+
+  desktop:
+    runs-on: ${{ matrix.os }}
+    needs: rust-core
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Test shared core and desktop FFI
+        run: cargo test --manifest-path core/Cargo.toml --workspace --locked
+      - name: Build desktop CLI
+        run: cargo build --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli
+      - name: Build desktop dynamic library
+        run: cargo build --manifest-path core/Cargo.toml --package alpha-core-desktop-ffi --release --locked
+      - name: Verify CLI version
+        run: cargo run --manifest-path core/Cargo.toml --package alpha-core --release --locked --bin alpha-core-cli -- --version

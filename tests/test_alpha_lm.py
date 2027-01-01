@@ -1,0 +1,152 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from alpha_lm.tokenizer import AlphaBPETokenizer, BOS_ID, EOS_ID, VOCAB_SIZE, decode, encode
+from alpha_lm.train import split_corpus
+
+
+class TokenizerTests(unittest.TestCase):
+    def test_round_trip_persian_utf8(self):
+        value = "سلام آلفا"
+        self.assertEqual(decode(encode(value)), value)
+
+    def test_special_tokens_and_byte_vocabulary(self):
+        self.assertEqual(VOCAB_SIZE, 258)
+        self.assertEqual(encode("A"), [BOS_ID, 65, EOS_ID])
+
+    def test_bpe_round_trip_for_persian_and_unknown_text(self):
+        tokenizer = AlphaBPETokenizer.train(
+            ["سلام آلفا. سلام جهان. آلفا هوش مصنوعی."],
+            vocab_size=300, min_frequency=2,
+        )
+        sample = "سلام آلفا و متن تازه"
+        ids = tokenizer.encode(sample)
+        self.assertEqual(tokenizer.decode(ids), sample)
+        self.assertLessEqual(max(ids), tokenizer.vocab_size - 1)
+
+    def test_bpe_serialization_round_trip(self):
+        tokenizer = AlphaBPETokenizer.train(["سلام سلام"], vocab_size=280)
+        restored = AlphaBPETokenizer.from_dict(tokenizer.to_dict())
+        self.assertEqual(restored.decode(restored.encode("سلام")), "سلام")
+
+    def test_bpe_round_trip_across_scripts_and_emoji(self):
+        training = "سلام مرحبا नमस्ते 你好 hello Привет 🌍"
+        tokenizer = AlphaBPETokenizer.train([training], vocab_size=420)
+        sample = "سلام مرحبا नमस्ते 你好 hello Привет 🌍 unseen 🧠"
+        self.assertEqual(tokenizer.decode(tokenizer.encode(sample)), sample)
+
+    def test_corpus_split_is_ordered_and_disjoint(self):
+        training, validation = split_corpus("a" * 1000, validation_fraction=0.1)
+        self.assertEqual(training + validation, "a" * 1000)
+        self.assertEqual(len(training), 900)
+        self.assertEqual(len(validation), 100)
+
+    def test_corpus_split_rejects_invalid_fraction(self):
+        with self.assertRaises(ValueError):
+            split_corpus("some text", validation_fraction=0.5)
+
+
+try:
+    import torch
+    from alpha_lm.model import ALPHALM, ModelConfig
+    from alpha_lm.inference import generate_text, load_model
+    HAS_TORCH = True
+except ImportError:
+    HAS_TORCH = False
+
+
+@unittest.skipUnless(HAS_TORCH, "PyTorch is required for model smoke tests")
+class TransformerTests(unittest.TestCase):
+    def make_model(self):
+        return ALPHALM(ModelConfig(
+            context_length=16, d_model=32, n_heads=4, n_kv_heads=2, n_layers=2, dropout=0.0
+        ))
+
+    def test_forward_and_next_token_loss(self):
+        model = self.make_model()
+        tokens = torch.randint(0, VOCAB_SIZE, (2, 12))
+        logits, loss = model(tokens, tokens)
+        self.assertEqual(tuple(logits.shape), (2, 12, VOCAB_SIZE))
+        self.assertTrue(torch.isfinite(loss).item())
+        self.assertGreater(model.parameter_count(), 0)
+
+    def test_rejects_context_overflow(self):
+        model = ALPHALM(ModelConfig(
+            context_length=8, d_model=16, n_heads=2, n_kv_heads=1, n_layers=1
+        ))
+        tokens = torch.zeros((1, 9), dtype=torch.long)
+        with self.assertRaises(ValueError):
+            model(tokens)
+
+    def test_causal_attention_hides_future_tokens(self):
+        model = self.make_model().eval()
+        first = torch.tensor([[BOS_ID, 10, 11, 12, 13, 14]])
+        changed_future = torch.tensor([[BOS_ID, 10, 11, 99, 98, 97]])
+        with torch.no_grad():
+            first_logits, _ = model(first)
+            changed_logits, _ = model(changed_future)
+        torch.testing.assert_close(first_logits[:, :3], changed_logits[:, :3])
+
+    def test_generation_returns_prompt_and_new_tokens(self):
+        model = self.make_model().eval()
+        prompt = torch.tensor([[BOS_ID, 65]])
+        result = model.generate(prompt, max_new_tokens=3, temperature=1.0, top_k=5)
+        self.assertEqual(tuple(result.shape), (1, 5))
+        self.assertEqual(result[0, :2].tolist(), [BOS_ID, 65])
+
+    def test_checkpoint_round_trip_and_text_generation(self):
+        model = self.make_model()
+        payload = {
+            "format": "alpha-lm-v2",
+            "config": model.config_dict(),
+            "state_dict": model.state_dict(),
+            "training": {"initialization": "random", "pretrained_weights": False},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = Path(directory) / "alpha-test.pt"
+            torch.save(payload, checkpoint)
+            restored = load_model(checkpoint, device="cpu")
+            self.assertFalse(restored.training)
+            generated = generate_text(restored, "سلام", max_new_tokens=2, top_k=5)
+            self.assertTrue(generated.startswith("سلام"))
+
+    def test_inference_rejects_empty_prompt(self):
+        model = self.make_model().eval()
+        with self.assertRaises(ValueError):
+            generate_text(model, "  ", max_new_tokens=1)
+
+    def test_incremental_kv_cache_matches_full_causal_forward(self):
+        model = self.make_model().eval()
+        tokens = torch.randint(0, VOCAB_SIZE, (2, 12))
+        with torch.no_grad():
+            full_logits, _ = model(tokens)
+            prefix_logits, _, cache = model(tokens[:, :-1], use_cache=True)
+            next_logits, _, next_cache = model(
+                tokens[:, -1:], past_key_values=cache, use_cache=True
+            )
+        torch.testing.assert_close(next_logits[:, -1], full_logits[:, -1], rtol=1e-4, atol=1e-5)
+        self.assertEqual(len(next_cache), len(model.blocks))
+        self.assertEqual(next_cache[0][0].size(-2), tokens.size(1))
+
+    def test_cached_decode_rejects_multiple_new_tokens(self):
+        model = self.make_model().eval()
+        tokens = torch.randint(0, VOCAB_SIZE, (1, 5))
+        with torch.no_grad():
+            _, _, cache = model(tokens, use_cache=True)
+            with self.assertRaises(ValueError):
+                model(tokens[:, :2], past_key_values=cache, use_cache=True)
+
+    def test_generation_with_kv_cache_crosses_context_window(self):
+        model = ALPHALM(ModelConfig(
+            context_length=8, d_model=16, n_heads=2, n_kv_heads=1, n_layers=1
+        )).eval()
+        prompt = torch.tensor([[BOS_ID, 65, 66, 67, 68, 69, 70, 71]])
+        result = model.generate(prompt, max_new_tokens=4, temperature=1.0, top_k=5)
+        self.assertGreaterEqual(result.size(1), 9)
+        self.assertLessEqual(result.size(1), 12)
+        self.assertEqual(result[0, :8].tolist(), prompt[0].tolist())
+
+
+if __name__ == "__main__":
+    unittest.main()

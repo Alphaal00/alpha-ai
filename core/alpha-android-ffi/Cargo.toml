@@ -1,0 +1,12 @@
+[package]
+name = "alpha-core-android-ffi"
+version = "7.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "alpha_core_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+alpha-core = { path = "../alpha-core" }

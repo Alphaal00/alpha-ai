@@ -1,7 +1,7 @@
 name: ALPHA neural core validation
 on:
   push:
-    branches: [alpha-core-offline-foundation]
+    branches: [alpha-core-offline-foundation, alpha-v7-foundation]
   pull_request:
     branches: [main]
 permissions:
@@ -15,6 +15,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+      - name: Install shared Python test dependencies
+        run: python -m pip install --no-cache-dir cryptography
+      - name: Install CPU PyTorch for ALPHA language-model tests
+        run: python -m pip install --upgrade pip torch --index-url https://download.pytorch.org/whl/cpu
       - name: Train from random initialization
         run: python train_alpha.py
       - name: Run neural core tests

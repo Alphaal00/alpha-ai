@@ -9,3 +9,7 @@ android-app/**/build/
 android-app/local.properties
 *.jks
 *.keystore
+/core/target/
+/android-app/app/src/main/jniLibs/
+/platforms/apple/build/
+/platforms/apple/Artifacts/

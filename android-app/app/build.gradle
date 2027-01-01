@@ -7,7 +7,7 @@ def apiBaseUrl = providers.gradleProperty("API_BASE_URL")
         .getOrElse("https://alpha-ai-api-production-09ca2000.up.railway.app")
 def appVersionCode
 try {
-    appVersionCode = Integer.parseInt(providers.gradleProperty("VERSION_CODE").getOrElse("1"))
+    appVersionCode = Integer.parseInt(providers.gradleProperty("VERSION_CODE").getOrElse("14"))
 } catch (NumberFormatException ignored) {
     throw new GradleException("VERSION_CODE must be a positive integer.")
 }
@@ -49,14 +49,31 @@ if (hasSigningValues && !(signingValues["ALPHA_STORE_TYPE"] in ["JKS", "PKCS12"]
 android {
     namespace "com.mohammadamin.alphaai60"
     compileSdk 36
+    ndkVersion "27.2.12479018"
 
     defaultConfig {
         applicationId "com.mohammadamin.alphaai60"
         minSdk 23
         targetSdk 36
         versionCode appVersionCode
-        versionName "6.0.2"
-        buildConfigField "String", "API_BASE_URL", "\"${apiBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+        versionName "7.1.0-dev"
+        buildConfigField "String", "API_BASE_URL", "\"${apiBaseUrl}\""
+
+        ndk {
+            abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+        }
+        externalNativeBuild {
+            cmake {
+                cppFlags "-std=c++17"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("src/main/cpp/CMakeLists.txt")
+            version "3.22.1"
+        }
     }
 
     buildFeatures {
@@ -89,7 +106,6 @@ android {
         }
     }
 }
-
 
 dependencies {
     testImplementation "junit:junit:4.13.2"

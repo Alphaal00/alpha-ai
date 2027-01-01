@@ -6,6 +6,8 @@ runtime dependency. It is an initial symbolic core, not a trained neural LM.
 import sqlite3
 from pathlib import Path
 
+from alpha_memory import AlphaMemory
+
 ENGINE_NAME = "ALPHA AI 6.0"
 CORE_NAME = "ALPHA CORE 6.0 OFFLINE"
 CORE_MODE = "OFFLINE_SYMBOLIC"
@@ -88,16 +90,63 @@ def _local_reply(db, message, user_id):
     if clean in {"وضعیت", "status", "/status"}:
         return _status(db, user_id)
 
+    if clean.startswith(("یادآوری ", "یادت هست ", "یادت میاد ", "recall ")):
+        prefix = next(
+            item for item in ("یادآوری ", "یادت هست ", "یادت میاد ", "recall ")
+            if clean.startswith(item)
+        )
+        query = message.strip()[len(prefix):].strip()
+        memories = AlphaMemory(DATABASE_PATH).recall(
+            query=query, user_id=user_id, limit=8
+        )
+        if not memories:
+            return "در حافظه اختصاصی ALPHA مورد مرتبطی پیدا نکردم."
+        return "موارد مرتبطی که ALPHA به یاد آورد:\n" + "\n".join(
+            "[{}] {} (شناسه: {})".format(item["category"], item["content"], item["id"])
+            for item in memories
+        )
+
     if clean in {"حافظه", "memory", "/memory"}:
-        rows = db.execute(
+        memories = AlphaMemory(DATABASE_PATH).recall(user_id=user_id, limit=10)
+        notes = db.execute(
             "SELECT content FROM notes WHERE user_id = ? ORDER BY id DESC LIMIT 10",
             (user_id,),
         ).fetchall()
-        if not rows:
-            return "هنوز یادداشتی در حافظه محلی ثبت نشده است."
-        return "یادداشت‌های ذخیره‌شده:\n" + "\n".join(
-            f"{i}. {row[0]}" for i, row in enumerate(rows, 1)
+        if not memories and not notes:
+            return "حافظه اختصاصی ALPHA هنوز اطلاعاتی برای این کاربر ندارد."
+        lines = ["حافظه اختصاصی ALPHA:"]
+        lines.extend(
+            "{}. [{}] {}".format(i, item["category"], item["content"])
+            for i, item in enumerate(memories, 1)
         )
+        if notes:
+            lines.append("یادداشت‌های قدیمی:")
+            lines.extend("{}. {}".format(i, row[0]) for i, row in enumerate(notes, 1))
+        return "\n".join(lines)
+
+    for prefix in ("یادبگیر ", "به خاطر بسپار ", "remember "):
+        if clean.startswith(prefix):
+            value = message.strip()[len(prefix):].strip()
+            if not value:
+                return "متن حافظه خالی است."
+            try:
+                AlphaMemory(DATABASE_PATH).remember(value, user_id=user_id)
+            except ValueError:
+                return "این متن شامل اطلاعات حساس یا نامعتبر است و در حافظه ذخیره نشد."
+            return "این اطلاعات در حافظه اختصاصی ALPHA ذخیره شد."
+
+    if clean.startswith("فراموش کن ") and clean != "فراموش کن همه":
+        memory_id = clean[len("فراموش کن "):].strip()
+        if not memory_id.isdigit():
+            return "برای حذف یک مورد، شناسه عددی آن را بنویس؛ یا از «فراموش کن همه» استفاده کن."
+        removed = AlphaMemory(DATABASE_PATH).forget(int(memory_id), user_id=user_id)
+        return "مورد حافظه حذف شد." if removed else "این مورد در حافظه این کاربر پیدا نشد."
+
+    if clean in {"فراموش کن همه", "پاک کردن حافظه", "/memory/clear"}:
+        removed = AlphaMemory(DATABASE_PATH).forget_all(user_id=user_id)
+        db.execute("DELETE FROM notes WHERE user_id = ?", (user_id,))
+        db.commit()
+        return "{} مورد از حافظه اختصاصی و یادداشت‌های قدیمی پاک شد.".format(removed)
 
     for prefix in ("یادداشت ", "note "):
         if clean.startswith(prefix):
@@ -119,7 +168,9 @@ def _local_reply(db, message, user_id):
         return (
             "فرمان‌های آفلاین موجود:\n"
             "• یادداشت <متن> — ذخیره در حافظه محلی\n"
-            "• حافظه — نمایش یادداشت‌ها\n"
+            "• حافظه — نمایش حافظه اختصاصی\n"
+            "• یادآوری <موضوع> — بازیابی مورد مرتبط\n"
+            "• یادبگیر <متن> — ذخیره صریح اطلاعات\n"
             "• وضعیت — نمایش وضعیت هسته"
         )
     if any(term in clean for term in ("تو کی هستی", "اسمت چیه", "who are you")):
@@ -131,7 +182,7 @@ def _local_reply(db, message, user_id):
             if not query:
                 return "برای جست‌وجو، عبارت را بعد از «جستجو:» بنویس."
             try:
-                from web_search import search_web
+                from online_layer import search_web
                 return search_web(query)
             except (ImportError, RuntimeError, ValueError) as error:
                 return f"جست‌وجوی اینترنت انجام نشد: {error}"
@@ -172,6 +223,8 @@ def respond(db, message, user_id="local"):
     initialize_database(db)
     _save_message(db, "user", message, user_id)
     db.commit()
+    # Learn only conservative, explicit stable facts; never send data outside ALPHA.
+    AlphaMemory(DATABASE_PATH).learn_from_message(message, user_id=user_id)
     reply = _local_reply(db, message, user_id)
     _save_message(db, "assistant", reply, user_id)
     db.commit()

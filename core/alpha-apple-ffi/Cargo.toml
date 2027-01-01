@@ -1,0 +1,12 @@
+[package]
+name = "alpha-core-apple-ffi"
+version = "7.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "alpha_core_apple"
+crate-type = ["staticlib"]
+
+[dependencies]
+alpha-core = { path = "../alpha-core" }

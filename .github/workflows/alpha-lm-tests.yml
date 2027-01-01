@@ -1,0 +1,30 @@
+name: ALPHA language model tests
+
+on:
+  push:
+    branches: [alpha-v7-foundation]
+  pull_request:
+    branches: [alpha-v7-foundation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  alpha-lm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install test dependencies
+        run: python -m pip install --no-cache-dir cryptography
+      - name: Install CPU PyTorch
+        run: python -m pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Run ALPHA language-model and existing core tests
+        run: python -m unittest discover -s tests -v
+      - name: Compile Python sources
+        run: |
+          python -m py_compile alpha_memory.py neural_core.py engine.py online_layer.py server.py alpha_lm/__init__.py alpha_lm/tokenizer.py alpha_lm/model.py alpha_lm/train.py alpha_lm/inference.py alpha_lm/teacher.py alpha_lm/distillation.py alpha_lm/distill_train.py alpha_lm/evaluate.py

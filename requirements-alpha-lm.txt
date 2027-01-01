@@ -1,0 +1,3 @@
+# Training/reference inference dependency for the original ALPHA-LM architecture.
+# Install a platform-compatible PyTorch build before running alpha_lm.train.
+torch>=2.2,<3
