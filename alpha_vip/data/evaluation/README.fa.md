@@ -26,6 +26,8 @@ python -m alpha_vip.prepare_corpus --input raw-evaluation.jsonl --manifest alpha
 python -m alpha_vip.evaluate --checkpoint checkpoints/alpha-7.1-vip.pt --data data/evaluation/prepared-test.jsonl --manifest alpha_vip/data/manifest.json --output reports/multilingual-evaluation.json --device cpu
 ```
 
+قالب ثبت وضعیت پوشش زبان‌ها در [language-coverage.template.json](language-coverage.template.json) قرار دارد. فهرست خالی به معنی «هیچ زبانی هنوز تأیید نشده» است؛ هیچ زبان صرفاً با اضافه شدن کد آن، پشتیبانی‌شده محسوب نمی‌شود.
+
 ## دامنهٔ جهانی
 برای هر زبان، گونهٔ منطقه‌ای و خط، پوشش باید جداگانه گزارش شود. کد زبان به‌تنهایی اثبات پوشش نیست. زبان‌های کم‌منبع، زبان‌های در معرض خطر، زبان‌های اشاره و گونه‌های گفتاری به نمونه‌گیری و داوری متخصص متناسب نیاز دارند. تا زمانی که دادهٔ نماینده و بازبینی انسانی وجود ندارد، وضعیت آن زبان «ارزیابی‌نشده» باقی می‌ماند.
 
