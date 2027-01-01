@@ -1,0 +1,22 @@
+name: ALPHA AI 7.1 VIP model validation
+on:
+  push:
+    branches: [alpha-7.1-vip]
+    paths: ['alpha_vip/**', '.github/workflows/alpha-7.1-vip.yml']
+  pull_request:
+    branches: [main]
+    paths: ['alpha_vip/**', '.github/workflows/alpha-7.1-vip.yml']
+permissions:
+  contents: read
+jobs:
+  model-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install training dependency
+        run: python -m pip install --upgrade pip && python -m pip install -r alpha_vip/requirements.txt
+      - name: Run model tests
+        run: python -m unittest discover -s alpha_vip/tests -v
