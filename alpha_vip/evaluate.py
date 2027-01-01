@@ -28,6 +28,40 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
+def validate_evaluation_audit(data_path, manifest_path, report_path=None):
+    """Require a hash-matched evaluation report and currently approved source evidence."""
+    data_path = Path(data_path)
+    report_path = Path(report_path) if report_path else data_path.with_suffix(data_path.suffix + ".report.json")
+    if not report_path.is_file():
+        raise ValueError(f"evaluation audit report is missing: {report_path}")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if report.get("status") != "prepared_for_evaluation":
+        raise ValueError("evaluation report is not marked prepared_for_evaluation")
+    if report.get("prepared_output_sha256") != sha256_file(data_path):
+        raise ValueError("evaluation data hash does not match its audit report")
+    registry = report.get("source_registry")
+    source_ids = report.get("source_ids")
+    if not isinstance(registry, dict) or not isinstance(source_ids, list) or not source_ids:
+        raise ValueError("evaluation report is missing approved source evidence")
+    approved = approved_sources(manifest_path)
+    fields = (
+        "url", "license", "version", "approval_status", "attribution_required",
+        "allowed_record_licenses", "license_url", "rights_holder", "snapshot_sha256",
+        "acquired_at", "training_use", "commercial_use", "privacy_review",
+        "provenance_review", "reviewer", "reviewed_at",
+    )
+    for source_id in source_ids:
+        current = approved.get(source_id)
+        snapshot = registry.get(source_id)
+        if current is None or not isinstance(snapshot, dict):
+            raise ValueError(f"evaluation source {source_id!r} is not currently approved")
+        for field in fields:
+            default = False if field == "attribution_required" else None
+            if current.get(field, default) != snapshot.get(field, default):
+                raise ValueError(f"evaluation source registry changed for {source_id!r}: {field}")
+    return report, sha256_file(report_path)
+
+
 def load_evaluation_records(path):
     """Load held-out JSONL records; each document belongs to exactly one language."""
     records = []
@@ -120,7 +154,7 @@ def evaluate_records(model, tokenizer, records, device="cpu"):
     return {"overall": overall, "per_language": per_language}
 
 
-def run_evaluation(checkpoint_path, data_path, output_path, device_name="cpu"):
+def run_evaluation(checkpoint_path, data_path, output_path, manifest_path, report_path=None, device_name="cpu"):
     checkpoint_path = Path(checkpoint_path)
     data_path = Path(data_path)
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
@@ -145,7 +179,7 @@ def run_evaluation(checkpoint_path, data_path, output_path, device_name="cpu"):
         "schema_version": 1,
         "evaluation": "held_out_next_token_language_model",
         "checkpoint_sha256": sha256_file(checkpoint_path),
-        "evaluation_data_sha256": sha256_file(data_path),
+        "evaluation_data_sha256": sha256_file(data_path),\n        "evaluation_audit_sha256": audit_sha256,\n        "evaluation_source_ids": audit["source_ids"],
         "tokenizer_sha256": checkpoint["tokenizer_sha256"],
         "weights_origin": checkpoint["weights_origin"],
         "training_steps": int(checkpoint["steps"]),
@@ -169,7 +203,7 @@ def run_evaluation(checkpoint_path, data_path, output_path, device_name="cpu"):
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", required=True)
-    parser.add_argument("--data", required=True, help="audited JSONL with text, language, document_id, split=test")
+    parser.add_argument("--data", required=True, help="audited JSONL with text, language, document_id, split=test")\n    parser.add_argument("--manifest", required=True, help="approved source manifest for evaluation data")\n    parser.add_argument("--audit-report", default=None, help="optional evaluation audit report path")
     parser.add_argument("--output", default="reports/multilingual-evaluation.json")
     parser.add_argument("--device", default="cpu")
     return parser.parse_args()
@@ -177,5 +211,5 @@ def parse_args():
 
 if __name__ == "__main__":
     args = parse_args()
-    print(json.dumps(run_evaluation(args.checkpoint, args.data, args.output, args.device),
+    print(json.dumps(run_evaluation(args.checkpoint, args.data, args.output, args.manifest, args.audit_report, args.device),
                      ensure_ascii=False, indent=2))
