@@ -149,6 +149,9 @@ def save_checkpoint(
     training_config,
     args,
     step,
+    training_documents,
+    validation_documents,
+    test_documents,
     validation_loss=None,
     test_loss=None,
 ):
@@ -165,6 +168,9 @@ def save_checkpoint(
         "steps": step,
         "validation_loss": validation_loss,
         "test_loss": test_loss,
+        "training_documents": training_documents,
+        "validation_documents": validation_documents,
+        "test_documents": test_documents,
         "training_config": training_config,
         "training_data_sha256": data_sha256,
         "prepared_report_sha256": report_sha256,
@@ -309,7 +315,8 @@ def train(args):
                 save_checkpoint(
                     output, model, optimizer, config, tokenizer, tokenizer_path,
                     tokenizer_sha256, audit, report_sha256, data_sha256,
-                    training_config, args, step
+                    training_config, args, step, train_documents,
+                    validation_documents, test_documents
                 )
             if step >= args.max_steps:
                 break
@@ -319,7 +326,8 @@ def train(args):
     save_checkpoint(
         output, model, optimizer, config, tokenizer, tokenizer_path,
         tokenizer_sha256, audit, report_sha256, data_sha256,
-        training_config, args, step, validation_loss, test_loss
+        training_config, args, step, train_documents,
+        validation_documents, test_documents, validation_loss, test_loss
     )
     print(
         json.dumps(
