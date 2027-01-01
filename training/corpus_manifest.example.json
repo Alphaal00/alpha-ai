@@ -1,0 +1,11 @@
+{
+  "sources": [
+    {
+      "path": "texts/example.txt",
+      "source_url": "https://example.org/source-page",
+      "license": "CC-BY-4.0",
+      "attribution": "Author / organization; title; required attribution text",
+      "sha256": "REPLACE_WITH_THE_REAL_SHA256"
+    }
+  ]
+}

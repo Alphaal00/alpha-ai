@@ -49,10 +49,8 @@ final class LocalCore extends SQLiteOpenHelper {
         }
         String message = input.trim();
         SQLiteDatabase db = getWritableDatabase();
-        if (neuralCore == null) neuralCore = new NeuralIntentCore(db);
         saveMessage(db, "user", message);
         String clean = normalize(message);
-        NeuralIntentCore.Prediction prediction = neuralCore.predict(message);
         String answer;
 
         if (clean.equals("وضعیت") || clean.equals("status")) {
@@ -63,7 +61,17 @@ final class LocalCore extends SQLiteOpenHelper {
             } finally {
                 cursor.close();
             }
-            answer = "ALPHA CORE 6.0: فعال\nحالت: کاملاً آفلاین\nحافظه SQLite: فعال\nشبکه عصبی محلی: آموزش‌دیده برای ۵ نیت\nتعداد پیام‌ها: " + count;
+            String coreLabel = NativeAlphaCore.isAvailable()
+                    ? "ALPHA CORE 7.0 / Rust"
+                    : "ALPHA CORE 6.0 / Java compatibility";
+            String nativeStatus = NativeAlphaCore.isAvailable()
+                    ? "متصل؛ " + NativeAlphaCore.version()
+                    : "در دسترس نیست؛ مسیر سازگار Java فعال است";
+            answer = coreLabel + ": فعال\n"
+                    + "حالت: کاملاً آفلاین\n"
+                    + "موتور بومی Rust: " + nativeStatus + "\n"
+                    + "حافظه SQLite: فعال\n"
+                    + "تعداد پیام‌ها: " + count;
         } else if (clean.equals("حافظه") || clean.equals("memory")) {
             answer = readNotes(db);
         } else if (clean.startsWith("یادداشت ") || clean.startsWith("note ")) {
@@ -80,34 +88,48 @@ final class LocalCore extends SQLiteOpenHelper {
         } else if (clean.equals("پاک کردن حافظه")) {
             db.delete("notes", null, null);
             answer = "یادداشت‌های محلی پاک شدند.";
-        } else if (prediction != null && prediction.confidence >= 0.78
-                && "greeting".equals(prediction.label)) {
-            answer = "سلام! من ALPHA CORE هستم؛ شبکه عصبی محلی و حافظه SQLite روی همین دستگاه فعال‌اند.";
-        } else if (prediction != null && prediction.confidence >= 0.78
-                && "thanks".equals(prediction.label)) {
-            answer = "خواهش می‌کنم؛ خوشحالم که مفید بودم.";
-        } else if (prediction != null && prediction.confidence >= 0.78
-                && "identity".equals(prediction.label)) {
-            answer = "من ALPHA AI هستم؛ هسته مستقل آفلاین با شبکه عصبی کوچک تشخیص نیت و حافظه SQLite. این مدل هنوز زبان‌ساز عمومی نیست.";
-        } else if (prediction != null && prediction.confidence >= 0.78
-                && "help".equals(prediction.label)) {
-            answer = "فرمان‌های آفلاین: یادداشت <متن>، حافظه، وضعیت، پاک کردن حافظه. شبکه عصبی فعلی پنج نیت پایه را تشخیص می‌دهد.";
-        } else if (prediction != null && prediction.confidence >= 0.78
-                && "wellbeing".equals(prediction.label)) {
-            answer = "هسته محلی فعال است؛ شبکه عصبی کوچک و حافظه SQLite در دسترس‌اند.";
-        } else if (isGreeting(clean)) {
-            answer = "سلام! من ALPHA CORE هستم؛ هسته محلی و مستقل روی همین دستگاه.";
-        } else if (clean.equals("خوبی") || clean.equals("حالت چطوره") || clean.equals("چطوری")) {
-            answer = "ممنون؛ هسته آفلاین فعال است و حافظه محلی در دسترس است.";
-        } else if (clean.equals("ممنون") || clean.equals("مرسی") || clean.equals("سپاس") || clean.equals("thanks")) {
-            answer = "خواهش می‌کنم.";
-        } else if (clean.equals("کمک") || clean.equals("راهنما") || clean.equals("help")) {
-            answer = "فرمان‌های آفلاین:\n• یادداشت <متن> — ذخیره در حافظه\n• حافظه — نمایش یادداشت‌ها\n• وضعیت — وضعیت هسته\n• پاک کردن حافظه — حذف یادداشت‌ها";
-        } else if (clean.contains("تو کی هستی") || clean.contains("اسمت چیه") || clean.equals("who are you")) {
-            answer = "من ALPHA AI هستم. این حالت از شبکه عصبی کوچک محلی و حافظه SQLite استفاده می‌کند و به مدل ابری متصل نیست.";
         } else {
-            answer = "پیامت در حافظه گفتگو ذخیره شد؛ اما دانش نسخه آفلاین فعلی برای پاسخ دقیق به این موضوع کافی نیست. شبکه عصبی فعلی فقط پنج نیت پایه را تشخیص می‌دهد و هنوز مدل زبانی عمومی نیست.";
+            String rustAnswer = NativeAlphaCore.respond(message);
+            if (rustAnswer != null) {
+                answer = rustAnswer;
+            } else {
+                NeuralIntentCore.Prediction prediction = null;
+                if (!NativeAlphaCore.isAvailable()) {
+                    if (neuralCore == null) neuralCore = new NeuralIntentCore(db);
+                    prediction = neuralCore.predict(message);
+                }
+
+                if (prediction != null && prediction.confidence >= 0.78
+                        && "greeting".equals(prediction.label)) {
+                    answer = "سلام! من ALPHA CORE هستم؛ شبکه عصبی محلی و حافظه SQLite روی همین دستگاه فعال‌اند.";
+                } else if (prediction != null && prediction.confidence >= 0.78
+                        && "thanks".equals(prediction.label)) {
+                    answer = "خواهش می‌کنم؛ خوشحالم که مفید بودم.";
+                } else if (prediction != null && prediction.confidence >= 0.78
+                        && "identity".equals(prediction.label)) {
+                    answer = "من ALPHA AI هستم؛ هسته مستقل آفلاین با شبکه عصبی کوچک تشخیص نیت و حافظه SQLite. این مدل هنوز زبان‌ساز عمومی نیست.";
+                } else if (prediction != null && prediction.confidence >= 0.78
+                        && "help".equals(prediction.label)) {
+                    answer = "فرمان‌های آفلاین: یادداشت <متن>، حافظه، وضعیت، پاک کردن حافظه. شبکه عصبی فعلی پنج نیت پایه را تشخیص می‌دهد.";
+                } else if (prediction != null && prediction.confidence >= 0.78
+                        && "wellbeing".equals(prediction.label)) {
+                    answer = "هسته محلی فعال است؛ شبکه عصبی کوچک و حافظه SQLite در دسترس‌اند.";
+                } else if (isGreeting(clean)) {
+                    answer = "سلام! من ALPHA CORE هستم؛ هسته محلی و مستقل روی همین دستگاه.";
+                } else if (clean.equals("خوبی") || clean.equals("حالت چطوره") || clean.equals("چطوری")) {
+                    answer = "ممنون؛ هسته آفلاین فعال است و حافظه محلی در دسترس است.";
+                } else if (clean.equals("ممنون") || clean.equals("مرسی") || clean.equals("سپاس") || clean.equals("thanks")) {
+                    answer = "خواهش می‌کنم.";
+                } else if (clean.equals("کمک") || clean.equals("راهنما") || clean.equals("help")) {
+                    answer = "فرمان‌های آفلاین:\n• یادداشت <متن> — ذخیره در حافظه\n• حافظه — نمایش یادداشت‌ها\n• وضعیت — وضعیت هسته\n• پاک کردن حافظه — حذف یادداشت‌ها";
+                } else if (clean.contains("تو کی هستی") || clean.contains("اسمت چیه") || clean.equals("who are you")) {
+                    answer = "من ALPHA AI هستم. این حالت از شبکه عصبی کوچک محلی و حافظه SQLite استفاده می‌کند و به مدل ابری متصل نیست.";
+                } else {
+                    answer = "پیامت در حافظه گفتگو ذخیره شد؛ اما دانش نسخه آفلاین فعلی برای پاسخ دقیق به این موضوع کافی نیست. هسته عصبی فعلی فقط نیت‌های پایه را تشخیص می‌دهد و هنوز مدل زبانی عمومی نیست.";
+                }
+            }
         }
+
         saveMessage(db, "assistant", answer);
         return answer;
     }

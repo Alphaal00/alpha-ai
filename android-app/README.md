@@ -29,6 +29,12 @@ it as a Gradle project property to use another HTTPS server. The local offline
 mode remains available when the backend cannot be reached. Plain HTTP
 endpoints are rejected; Android cleartext traffic is disabled.
 
+## Offline Rust engine
+
+The Android offline screen loads the Rust `alpha_core` library through JNI when it is packaged. CI builds the native library for `armeabi-v7a` and `arm64-v8a`, so the 32-bit ARM ABI used by some older Android phones is included. When native loading fails, the Java compatibility core is used instead and the status screen reports that state.
+
+The Rust model is a small seven-intent classifier trained from random initialization on-device at first use. It has no pretrained weights, external AI API, or network requirement. It is not a general-purpose language model. Notes and chat history remain in the device's SQLite database. iOS and desktop integration are future work and are not claimed as completed here.
+
 ## Test-only CI output
 
 The regular `android-build.yml` workflow runs Python tests and Android debug
