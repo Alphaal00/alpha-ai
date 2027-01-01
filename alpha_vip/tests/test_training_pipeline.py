@@ -5,9 +5,10 @@ from pathlib import Path
 from argparse import Namespace
 
 import torch
+from unittest.mock import patch
 
 from alpha_vip.prepare_corpus import prepare
-from alpha_vip.train import train
+from alpha_vip.train import resolve_device, train
 
 
 class TrainingPipelineTests(unittest.TestCase):
@@ -107,6 +108,13 @@ class TrainingPipelineTests(unittest.TestCase):
             resumed = torch.load(checkpoint, map_location="cpu", weights_only=False)
             self.assertEqual(resumed["steps"], 2)
             self.assertEqual(resumed["training_data_sha256"], saved["training_data_sha256"])
+
+
+    @patch("alpha_vip.train.torch.cuda.is_available", return_value=False)
+    def test_real_training_requires_cuda_but_explicit_cpu_test_mode_is_allowed(self, _cuda_available):
+        with self.assertRaisesRegex(RuntimeError, "CUDA GPU is required"):
+            resolve_device()
+        self.assertEqual(resolve_device(force_cpu=True).type, "cpu")
 
     def test_training_refuses_unapproved_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:

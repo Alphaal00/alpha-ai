@@ -97,6 +97,31 @@
       "reported_license": "No blanket corpus-wide reuse license established",
       "status": "blocked_pending_work_and_edition_level_rights_audit",
       "notes": "Ganjoor explicitly warns that free access does not establish copyright freedom. Review each work, source edition, editor/compilation rights, and provenance; exclude recordings and other media unless separately licensed."
+    },
+    {
+      "id": "PersianML/persian-text-corpus",
+      "url": "https://huggingface.co/datasets/PersianML/persian-text-corpus",
+      "language": [
+        "fa",
+        "mixed"
+      ],
+      "type": "large_aggregated_text",
+      "reported_license": "MIT metadata label",
+      "status": "blocked_pending_upstream_license_and_privacy_audit",
+      "notes": "Hugging Face currently displays MIT and about 14.7M rows. Preview includes Persian news/blog/comment-like text and some English content. Aggregated component provenance, original rights, privacy review, and copyright basis are not sufficiently documented on the reviewed page; do not ingest or train until each upstream source is traceable and cleared."
+    },
+    {
+      "id": "kasranaqhdpur/persiandatasets2",
+      "url": "https://huggingface.co/datasets/kasranaqhdpur/persiandatasets2",
+      "language": [
+        "fa",
+        "en",
+        "de"
+      ],
+      "type": "instruction_sft",
+      "reported_license": "Apache-2.0 metadata label",
+      "status": "blocked_pending_content_provenance_and_privacy_audit",
+      "notes": "Dataset card reports about 10.9K instruction/input/output rows and says it targets SFT/instruction tuning, not base pretraining. Sample preview shows templated/repetitive outputs. The publisher's metadata license is not yet a demonstrated rights grant for every embedded source/record; audit authorship, provenance, duplicates, quality, and privacy before use."
     }
   ]
 }

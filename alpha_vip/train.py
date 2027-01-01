@@ -135,6 +135,17 @@ def evaluate(model, loader, device):
     return weighted_loss / token_count
 
 
+
+def resolve_device(force_cpu=False):
+    """Require a cloud CUDA device for real training; CPU is explicit test-only mode."""
+    if force_cpu:
+        return torch.device("cpu")
+    if not torch.cuda.is_available():
+        raise RuntimeError(
+            "CUDA GPU is required for model training. Use --cpu only for small software tests."
+        )
+    return torch.device("cuda")
+
 def save_checkpoint(
     output,
     model,
@@ -201,7 +212,7 @@ def train(args):
     random.seed(args.seed)
     torch.manual_seed(args.seed)
 
-    device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
+    device = resolve_device(args.cpu)
     (
         train_text,
         val_text,
