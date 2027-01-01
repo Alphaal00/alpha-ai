@@ -13,7 +13,7 @@
 ## آنچه این مرحله فراهم می‌کند
 - tokenizer اختصاصی Byte-level BPE که واژگان و mergeها را از صفر و فقط با بخش train دادهٔ تأییدشده می‌آموزد؛ هیچ tokenizer آماده‌ای بارگیری نمی‌شود.
 - مدل GPT کوچک با embedding، causal self-attention، MLP، residual و LayerNorm.
-- حلقهٔ آموزش، ارزیابی کامل validation، ذخیره checkpoint و tokenizer متناظر با هش‌های داده و گزارش.
+- حلقهٔ آموزش، ارزیابی validation و test جداگانه، ذخیره checkpoint و tokenizer متناظر با هش‌های داده و گزارش.
 - GitHub Actions برای آزمون‌های پایه.
 
 ## آنچه هنوز فراهم نشده

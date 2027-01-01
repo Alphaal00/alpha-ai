@@ -42,10 +42,8 @@ def validate_prepared_corpus(data_path, manifest_path, report_path=None):
     return report, sha256_file(report_path), actual_data_hash
 
 
-def load_corpus(path, seed, validation_fraction):
-    """Load JSONL records and split by document, never by individual text chunk."""
-    if not 0.0 < validation_fraction < 1.0:
-        raise ValueError("validation_fraction must be between 0 and 1")
+def load_corpus(path):
+    """Read explicit, document-level train/validation/test splits from prepared JSONL."""
 
     groups = {}
     has_explicit_split = False
@@ -67,10 +65,9 @@ def load_corpus(path, seed, validation_fraction):
             if not isinstance(document_id, str) or not document_id.strip():
                 raise ValueError(f"line {line_no}: invalid document_id")
             split = item.get("split")
-            if split is not None:
-                has_explicit_split = True
-                if not isinstance(split, str) or split not in {"train", "validation", "test"}:
-                    raise ValueError(f"line {line_no}: split must be train, validation, or test")
+            if not isinstance(split, str) or split not in {"train", "validation", "test"}:
+                raise ValueError(f"line {line_no}: prepared records must declare train, validation, or test")
+            has_explicit_split = True
 
             group = groups.setdefault(document_id, {"texts": [], "split": split})
             if group["split"] != split and (group["split"] is not None or split is not None):
@@ -80,25 +77,23 @@ def load_corpus(path, seed, validation_fraction):
     if not groups:
         raise ValueError("dataset contains no text records")
 
-    if has_explicit_split:
-        train_groups = [g for g in groups.values() if g["split"] == "train"]
-        val_groups = [g for g in groups.values() if g["split"] == "validation"]
-        if not train_groups or not val_groups:
-            raise ValueError("prepared corpus must contain both train and validation documents")
-    else:
-        keys = sorted(groups)
-        if len(keys) < 2:
-            raise ValueError("at least two distinct documents are required for a leak-free validation split")
-        random.Random(seed).shuffle(keys)
-        val_count = max(1, round(len(keys) * validation_fraction))
-        val_count = min(val_count, len(keys) - 1)
-        val_keys = set(keys[:val_count])
-        train_groups = [groups[k] for k in keys if k not in val_keys]
-        val_groups = [groups[k] for k in keys if k in val_keys]
+    train_groups = [group for group in groups.values() if group["split"] == "train"]
+    val_groups = [group for group in groups.values() if group["split"] == "validation"]
+    test_groups = [group for group in groups.values() if group["split"] == "test"]
+    if not train_groups or not val_groups or not test_groups:
+        raise ValueError("prepared corpus must contain document-level train, validation, and test splits")
 
     train_text = "\n\n".join("\n".join(g["texts"]) for g in train_groups)
     val_text = "\n\n".join("\n".join(g["texts"]) for g in val_groups)
-    return train_text, val_text, len(train_groups), len(val_groups)
+    test_text = "\n\n".join("\n".join(g["texts"]) for g in test_groups)
+    return (
+        train_text,
+        val_text,
+        test_text,
+        len(train_groups),
+        len(val_groups),
+        len(test_groups),
+    )
 
 
 def make_batches(token_ids, block_size, batch_size, seed, shuffle=True):
@@ -152,9 +147,14 @@ def train(args):
     torch.manual_seed(args.seed)
 
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
-    train_text, val_text, train_documents, validation_documents = load_corpus(
-        args.data, args.seed, args.validation_fraction
-    )
+    (
+        train_text,
+        val_text,
+        test_text,
+        train_documents,
+        validation_documents,
+        test_documents,
+    ) = load_corpus(args.data)
     tokenizer = AlphaBPETokenizer.train_from_text(
         train_text,
         vocab_size=getattr(args, "tokenizer_vocab_size", 8192),
@@ -162,6 +162,7 @@ def train(args):
     )
     train_ids = torch.tensor(tokenizer.encode(train_text, add_eos=True), dtype=torch.long)
     val_ids = torch.tensor(tokenizer.encode(val_text, add_eos=True), dtype=torch.long)
+    test_ids = torch.tensor(tokenizer.encode(test_text, add_eos=True), dtype=torch.long)
 
     config = ModelConfig(
         vocab_size=tokenizer.vocab_size,
@@ -175,13 +176,17 @@ def train(args):
 
     train_block = min(config.block_size, len(train_ids) - 2)
     val_block = min(config.block_size, len(val_ids) - 2)
-    if train_block < 2 or val_block < 2:
-        raise ValueError("training and validation splits must each contain at least three tokens")
+    test_block = min(config.block_size, len(test_ids) - 2)
+    if train_block < 2 or val_block < 2 or test_block < 2:
+        raise ValueError("train, validation, and test splits must each contain at least three tokens")
     train_loader = make_batches(
         train_ids, train_block, args.batch_size, args.seed, shuffle=True
     )
     val_loader = make_batches(
         val_ids, val_block, args.batch_size, args.seed, shuffle=False
+    )
+    test_loader = make_batches(
+        test_ids, test_block, args.batch_size, args.seed, shuffle=False
     )
 
     model = AlphaLanguageModel(config).to(device)
@@ -205,6 +210,7 @@ def train(args):
                 break
 
     val_loss = evaluate(model, val_loader, device)
+    test_loss = evaluate(model, test_loader, device)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     tokenizer_path = output.with_suffix(output.suffix + ".tokenizer.json")
@@ -221,9 +227,11 @@ def train(args):
             "seed": args.seed,
             "steps": step,
             "validation_loss": val_loss,
+            "test_loss": test_loss,
             "training_tokens": len(train_ids),
             "training_documents": train_documents,
             "validation_documents": validation_documents,
+            "test_documents": test_documents,
             "training_data_sha256": data_sha256,
             "prepared_report_sha256": report_sha256,
             "source_registry": audit["source_registry"],
@@ -240,9 +248,11 @@ def train(args):
                 "tokenizer_vocab_size": tokenizer.vocab_size,
                 "steps": step,
                 "validation_loss": val_loss,
+                "test_loss": test_loss,
                 "parameters": model.parameter_count(),
                 "training_documents": train_documents,
                 "validation_documents": validation_documents,
+                "test_documents": test_documents,
                 "device": str(device),
             },
             ensure_ascii=False,
@@ -268,7 +278,6 @@ def parse_args():
     parser.add_argument("--tokenizer-min-frequency", type=int, default=2)
     parser.add_argument("--log-every", type=int, default=50)
     parser.add_argument("--seed", type=int, default=7101)
-    parser.add_argument("--validation-fraction", type=float, default=0.05)
     parser.add_argument("--cpu", action="store_true")
     return parser.parse_args()
 

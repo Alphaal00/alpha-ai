@@ -73,7 +73,6 @@ class TrainingPipelineTests(unittest.TestCase):
                 tokenizer_min_frequency=1,
                 log_every=1,
                 seed=7101,
-                validation_fraction=0.25,
                 cpu=True,
             )
             train(args)
@@ -89,10 +88,12 @@ class TrainingPipelineTests(unittest.TestCase):
             self.assertGreater(saved["parameter_count"], 0)
             self.assertGreater(saved["training_documents"], 0)
             self.assertEqual(saved["validation_documents"], 1)
+            self.assertEqual(saved["test_documents"], 1)
             self.assertEqual(len(saved["training_data_sha256"]), 64)
             self.assertEqual(len(saved["prepared_report_sha256"]), 64)
             self.assertEqual(len(saved["tokenizer_sha256"]), 64)
             self.assertIsNotNone(saved["validation_loss"])
+            self.assertIsNotNone(saved["test_loss"])
 
     def test_training_refuses_unapproved_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
