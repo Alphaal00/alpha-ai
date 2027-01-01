@@ -1,7 +1,7 @@
 name: ALPHA AI 7.1 VIP model validation
 on:
   push:
-    branches: [alpha-7.1-vip]
+    branches: [main, alpha-7.1-vip]
     paths: ['alpha_vip/**', '.github/workflows/alpha-7.1-vip.yml']
   pull_request:
     branches: [main]
