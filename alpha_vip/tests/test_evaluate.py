@@ -4,7 +4,7 @@ from pathlib import Path
 
 import torch
 
-from alpha_vip.evaluate import evaluate_records, load_evaluation_records
+from alpha_vip.evaluate import evaluate_records, load_evaluation_records, validate_evaluation_audit
 from alpha_vip.model import AlphaLanguageModel, ModelConfig
 from alpha_vip.tokenizer import AlphaBPETokenizer
 
@@ -64,6 +64,16 @@ class EvaluationTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "BCP-47-style"):
                 load_evaluation_records(path)
+
+    def test_audit_report_is_mandatory_before_evaluation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory) / "eval.jsonl"
+            data.write_text(
+                '{"text":"hello","language":"en","document_id":"d1","split":"test"}\\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "audit report is missing"):
+                validate_evaluation_audit(data, Path(directory) / "manifest.json")
 
 
 if __name__ == "__main__":
