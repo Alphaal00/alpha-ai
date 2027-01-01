@@ -1,54 +1,154 @@
-"""Train ALPHA's randomly initialized causal language model on licensed JSONL text."""
+"""Train ALPHA's randomly initialized causal language model on approved JSONL text."""
 import argparse
+import hashlib
 import json
-import math
 import random
 from pathlib import Path
+
 import torch
 from torch.utils.data import DataLoader, TensorDataset
+
 from .model import AlphaLanguageModel, ModelConfig
 from .tokenizer import ByteTokenizer
 
-def load_text(path):
-    chunks = []
+
+def load_corpus(path, seed, validation_fraction):
+    """Load JSONL records and split by document, never by individual text chunk."""
+    if not 0.0 < validation_fraction < 1.0:
+        raise ValueError("validation_fraction must be between 0 and 1")
+
+    groups = {}
+    has_explicit_split = False
     with Path(path).open(encoding="utf-8") as handle:
         for line_no, line in enumerate(handle, 1):
             if not line.strip():
                 continue
-            item = json.loads(line)
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"line {line_no}: invalid JSON") from exc
+            if not isinstance(item, dict):
+                raise ValueError(f"line {line_no}: expected a JSON object")
             text = item.get("text")
             if not isinstance(text, str) or not text.strip():
                 raise ValueError(f"line {line_no}: expected non-empty string field 'text'")
-            chunks.append(text.strip())
-    if not chunks:
-        raise ValueError("dataset contains no text records")
-    return "\n\n".join(chunks)
 
-def make_batches(token_ids, block_size, batch_size, seed):
+            document_id = item.get("document_id") or item.get("doc_id") or f"line-{line_no}"
+            if not isinstance(document_id, str) or not document_id.strip():
+                raise ValueError(f"line {line_no}: invalid document_id")
+            split = item.get("split")
+            if split is not None:
+                has_explicit_split = True
+                if split not in {"train", "validation", "test"}:
+                    raise ValueError(f"line {line_no}: split must be train, validation, or test")
+
+            group = groups.setdefault(document_id, {"texts": [], "split": split})
+            if group["split"] != split and (group["split"] is not None or split is not None):
+                raise ValueError(f"document {document_id!r} appears in multiple splits")
+            group["texts"].append(text.strip())
+
+    if not groups:
+        raise ValueError("dataset contains no text records")
+
+    if has_explicit_split:
+        train_groups = [g for g in groups.values() if g["split"] == "train"]
+        val_groups = [g for g in groups.values() if g["split"] == "validation"]
+        if not train_groups or not val_groups:
+            raise ValueError("prepared corpus must contain both train and validation documents")
+    else:
+        keys = sorted(groups)
+        if len(keys) < 2:
+            raise ValueError("at least two distinct documents are required for a leak-free validation split")
+        random.Random(seed).shuffle(keys)
+        val_count = max(1, round(len(keys) * validation_fraction))
+        val_count = min(val_count, len(keys) - 1)
+        val_keys = set(keys[:val_count])
+        train_groups = [groups[k] for k in keys if k not in val_keys]
+        val_groups = [groups[k] for k in keys if k in val_keys]
+
+    train_text = "\n\n".join("\n".join(g["texts"]) for g in train_groups)
+    val_text = "\n\n".join("\n".join(g["texts"]) for g in val_groups)
+    return train_text, val_text, len(train_groups), len(val_groups)
+
+
+def make_batches(token_ids, block_size, batch_size, seed, shuffle=True):
+    """Create next-token windows and include the final tail without crossing splits."""
     if len(token_ids) <= block_size + 1:
-        raise ValueError(f"need more than {block_size + 1} tokens; got {len(token_ids)}")
+        raise ValueError(
+            f"need at least {block_size + 2} tokens for block_size={block_size}; "
+            f"got {len(token_ids)}"
+        )
+
+    last_start = len(token_ids) - block_size - 1
+    starts = list(range(0, last_start + 1, block_size))
+    if not starts or starts[-1] != last_start:
+        starts.append(last_start)
+
     xs, ys = [], []
-    for start in range(0, len(token_ids) - block_size - 1, block_size):
-        seq = token_ids[start:start + block_size + 1]
-        xs.append(seq[:-1]); ys.append(seq[1:])
+    for start in starts:
+        seq = token_ids[start : start + block_size + 1]
+        if len(seq) != block_size + 1:
+            continue
+        xs.append(seq[:-1])
+        ys.append(seq[1:])
+
+    if not xs:
+        raise ValueError("no complete training windows could be created")
     data = TensorDataset(torch.stack(xs), torch.stack(ys))
     generator = torch.Generator().manual_seed(seed)
-    return DataLoader(data, batch_size=batch_size, shuffle=True, generator=generator)
+    return DataLoader(data, batch_size=batch_size, shuffle=shuffle, generator=generator)
+
+
+def evaluate(model, loader, device):
+    model.eval()
+    weighted_loss = 0.0
+    token_count = 0
+    with torch.no_grad():
+        for x, y in loader:
+            x, y = x.to(device), y.to(device)
+            _, loss = model(x, y)
+            count = y.numel()
+            weighted_loss += float(loss.item()) * count
+            token_count += count
+    if token_count == 0:
+        raise ValueError("validation split produced no tokens")
+    return weighted_loss / token_count
+
 
 def train(args):
-    random.seed(args.seed); torch.manual_seed(args.seed)
+    if args.max_steps < 1 or args.batch_size < 1 or args.log_every < 1:
+        raise ValueError("max_steps, batch_size, and log_every must be positive")
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
-    config = ModelConfig(block_size=args.block_size, d_model=args.d_model,
-                         n_heads=args.n_heads, n_layers=args.n_layers, dropout=args.dropout)
-    text = load_text(args.data)
-    ids = ByteTokenizer().encode(text)
-    split = max(config.block_size + 2, int(len(ids) * 0.95))
-    split = min(split, len(ids) - 1)
-    train_ids = torch.tensor(ids[:split], dtype=torch.long)
-    val_ids = torch.tensor(ids[split - config.block_size - 1:], dtype=torch.long)
-    train_loader = make_batches(train_ids, config.block_size, args.batch_size, args.seed)
+    config = ModelConfig(
+        block_size=args.block_size,
+        d_model=args.d_model,
+        n_heads=args.n_heads,
+        n_layers=args.n_layers,
+        dropout=args.dropout,
+    )
+    config.validate()
+
+    train_text, val_text, train_documents, validation_documents = load_corpus(
+        args.data, args.seed, args.validation_fraction
+    )
+    tokenizer = ByteTokenizer()
+    train_ids = torch.tensor(tokenizer.encode(train_text), dtype=torch.long)
+    val_ids = torch.tensor(tokenizer.encode(val_text), dtype=torch.long)
+
+    train_loader = make_batches(
+        train_ids, config.block_size, args.batch_size, args.seed, shuffle=True
+    )
+    val_loader = make_batches(
+        val_ids, config.block_size, args.batch_size, args.seed, shuffle=False
+    )
+
     model = AlphaLanguageModel(config).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=0.1)
+    optimizer = torch.optim.AdamW(
+        model.parameters(), lr=args.learning_rate, weight_decay=0.1
+    )
     step = 0
     model.train()
     while step < args.max_steps:
@@ -64,41 +164,62 @@ def train(args):
                 print(f"step={step} train_loss={loss.item():.4f} device={device}")
             if step >= args.max_steps:
                 break
-    model.eval()
-    with torch.no_grad():
-        val_loss = None
-        if len(val_ids) > config.block_size:
-            vx = val_ids[:config.block_size].unsqueeze(0).to(device)
-            vy = val_ids[1:config.block_size + 1].unsqueeze(0).to(device)
-            _, loss = model(vx, vy)
-            val_loss = float(loss.item())
+
+    val_loss = evaluate(model, val_loader, device)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"model_state": model.state_dict(), "config": config.__dict__,
-                "tokenizer": "utf8-byte-v1", "seed": args.seed, "steps": step,
-                "validation_loss": val_loss, "training_tokens": len(train_ids),
-                "parameter_count": model.parameter_count(),
-                "weights_origin": "random_initialization"}, output)
-    print(json.dumps({"checkpoint": str(output), "steps": step,
-                      "validation_loss": val_loss, "parameters": model.parameter_count(),
-                      "device": str(device)}, ensure_ascii=False))
+    data_sha256 = hashlib.sha256(Path(args.data).read_bytes()).hexdigest()
+    torch.save(
+        {
+            "model_state": model.state_dict(),
+            "config": config.__dict__,
+            "tokenizer": "utf8-byte-v1",
+            "seed": args.seed,
+            "steps": step,
+            "validation_loss": val_loss,
+            "training_tokens": len(train_ids),
+            "training_documents": train_documents,
+            "validation_documents": validation_documents,
+            "training_data_sha256": data_sha256,
+            "parameter_count": model.parameter_count(),
+            "weights_origin": "random_initialization",
+        },
+        output,
+    )
+    print(
+        json.dumps(
+            {
+                "checkpoint": str(output),
+                "steps": step,
+                "validation_loss": val_loss,
+                "parameters": model.parameter_count(),
+                "training_documents": train_documents,
+                "validation_documents": validation_documents,
+                "device": str(device),
+            },
+            ensure_ascii=False,
+        )
+    )
+
 
 def parse_args():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--data", required=True, help="licensed JSONL corpus with one {text: ...} record per line")
-    p.add_argument("--output", default="checkpoints/alpha-7.1-vip.pt")
-    p.add_argument("--block-size", type=int, default=128)
-    p.add_argument("--d-model", type=int, default=128)
-    p.add_argument("--n-heads", type=int, default=4)
-    p.add_argument("--n-layers", type=int, default=4)
-    p.add_argument("--dropout", type=float, default=0.1)
-    p.add_argument("--batch-size", type=int, default=8)
-    p.add_argument("--max-steps", type=int, default=1000)
-    p.add_argument("--learning-rate", type=float, default=3e-4)
-    p.add_argument("--log-every", type=int, default=50)
-    p.add_argument("--seed", type=int, default=7101)
-    p.add_argument("--cpu", action="store_true")
-    return p.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", required=True, help="approved JSONL corpus")
+    parser.add_argument("--output", default="checkpoints/alpha-7.1-vip.pt")
+    parser.add_argument("--block-size", type=int, default=128)
+    parser.add_argument("--d-model", type=int, default=128)
+    parser.add_argument("--n-heads", type=int, default=4)
+    parser.add_argument("--n-layers", type=int, default=4)
+    parser.add_argument("--dropout", type=float, default=0.1)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--max-steps", type=int, default=1000)
+    parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--log-every", type=int, default=50)
+    parser.add_argument("--seed", type=int, default=7101)
+    parser.add_argument("--validation-fraction", type=float, default=0.05)
+    parser.add_argument("--cpu", action="store_true")
+    return parser.parse_args()
+
 
 if __name__ == "__main__":
     train(parse_args())
