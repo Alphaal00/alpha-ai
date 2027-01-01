@@ -323,7 +323,7 @@ class CorpusPreparationTests(unittest.TestCase):
                         "document_id": f"doc-{index}",
                         "language": language,
                         "text": text,
-                    }, ensure_ascii=False) + "\\n")
+                    }, ensure_ascii=False) + "\n")
             output = root / "evaluation.jsonl"
             report = prepare(raw, manifest, output, seed=7, evaluation_only=True)
             rows = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
@@ -360,7 +360,7 @@ class CorpusPreparationTests(unittest.TestCase):
             raw.write_text(json.dumps({
                 "source_id": source["id"], "document_id": "doc-1",
                 "language": "de", "text": "Ein deutscher Testsatz.",
-            }, ensure_ascii=False) + "\\n", encoding="utf-8")
+            }, ensure_ascii=False) + "\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "not declared"):
                 prepare(raw, manifest, root / "evaluation.jsonl", evaluation_only=True)
 
