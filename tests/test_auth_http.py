@@ -77,7 +77,11 @@ class AuthHTTPTests(unittest.TestCase):
                 {"id": "user-b", "email_confirmed": True},
             ],
         ), patch.object(engine, "CloudMemory", return_value=cloud), \
-             patch.object(engine, "generate", side_effect=["پاسخ الف", "پاسخ ب"]):
+             patch.object(engine, "generate", side_effect=["پاسخ الف", "پاسخ ب"]), \
+             patch.object(\
+                 engine.alpha_agent, "run_agent",\
+                 side_effect=lambda goal, context, generate_fn, search_fn: generate_fn(context),\
+             ):
             with self._post("/chat", {"message": "پیام الف"}, "token-a") as response:
                 self.assertEqual(json.load(response)["reply"], "پاسخ الف")
             with self._post("/chat", {"message": "پیام ب"}, "token-b") as response:
