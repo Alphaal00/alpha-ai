@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "status": "review_required",
+  "approved_for_training": [],
+  "candidates": [
+    {
+      "id": "SLPL/naab",
+      "url": "https://huggingface.co/datasets/SLPL/naab",
+      "language": ["fa"],
+      "type": "text",
+      "reported_license": "MIT (dataset card wording is ambiguous: 'MIT?')",
+      "status": "blocked_pending_component_license_and_privacy_audit",
+      "notes": "Large corpus assembled from multiple sources; inspect component provenance, license compatibility, and personal-data risks before any use."
+    },
+    {
+      "id": "Targoman/TLPC",
+      "url": "https://huggingface.co/datasets/Targoman/TLPC",
+      "language": ["fa"],
+      "type": "text",
+      "reported_license": "CC-BY-NC-SA-4.0",
+      "status": "not_approved_for_commercial_product",
+      "notes": "NonCommercial condition conflicts with possible commercial distribution unless separate permission is obtained."
+    },
+    {
+      "id": "Mozilla Common Voice Persian",
+      "url": "https://mozilladatacollective.com/datasets/cmxnwxorm00fh07o0a1fs7a55",
+      "language": ["fa"],
+      "type": "speech_text",
+      "reported_license": "CC0-1.0",
+      "status": "approved_candidate_for_speech_research_only_pending_version_review",
+      "notes": "Speech-focused, not a substitute for diverse general-domain language-model text. Do not identify speakers or clone voices; do not rehost source corpus."
+    },
+    {
+      "id": "DibaAi/DiLLM.nano",
+      "url": "https://huggingface.co/datasets/DibaAi/DiLLM.nano",
+      "language": ["fa"],
+      "type": "text",
+      "reported_license": "CC-BY-SA-4.0",
+      "status": "blocked_pending_sharealike_and_domain_review",
+      "notes": "Check all upstream source licenses and content-domain balance before use."
+    }
+  ]
+}
