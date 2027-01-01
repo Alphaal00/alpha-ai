@@ -26,7 +26,6 @@ class TrainingPipelineTests(unittest.TestCase):
                                 "license": "CC0-1.0",
                                 "version": "fixture-v1",
                                 "approval_status": "approved",
-                                "attribution_required": False,
                             }
                         ],
                     }
