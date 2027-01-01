@@ -36,7 +36,12 @@ def validate_prepared_corpus(data_path, manifest_path, report_path=None):
         snapshot = source_registry.get(source_id)
         if current is None or not isinstance(snapshot, dict):
             raise ValueError(f"source {source_id!r} is no longer approved")
-        for field in ("url", "license", "version", "approval_status", "attribution_required", "allowed_record_licenses"):
+        for field in (
+            "url", "license", "version", "approval_status", "attribution_required",
+            "allowed_record_licenses", "license_url", "rights_holder", "snapshot_sha256",
+            "acquired_at", "training_use", "commercial_use", "privacy_review",
+            "provenance_review", "reviewer", "reviewed_at",
+        ):
             default = False if field == "attribution_required" else None
             if current.get(field, default) != snapshot.get(field, default):
                 raise ValueError(f"source registry changed for {source_id!r}: {field}")
