@@ -1,9 +1,10 @@
-"""Train ALPHA-LM from random initialization on a lawful owner-provided corpus.
+"""Train ALPHA-LM v2 from random initialization on audited, source-disjoint corpora.
 
-No pretrained weights or remote inference services are loaded. Use a workstation
-or cloud GPU for meaningful training; low-memory phones are not training hosts.
+This command requires a corpus audit produced by alpha_lm.prepare_corpus.
+It never imports third-party model weights or calls a remote inference API.
 """
 import argparse
+import hashlib
 import json
 import random
 from pathlib import Path
@@ -14,21 +15,39 @@ from .model import ALPHALM, ModelConfig
 from .tokenizer import AlphaBPETokenizer
 
 
-def read_corpus(path):
-    text = Path(path).read_text(encoding="utf-8")
-    if len(text.strip()) < 1000:
-        raise ValueError("corpus is too small; provide at least 1,000 characters")
+def sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def read_corpus(path, minimum=1000):
+    path = Path(path)
+    text = path.read_text(encoding="utf-8")
+    if len(text.strip()) < minimum:
+        raise ValueError(f"corpus is too small: {path}; need at least {minimum} characters")
     return text
 
 
-def split_corpus(text, validation_fraction=0.05):
-    """Split raw text before tokenizer training to prevent validation leakage."""
-    if not 0.0 < validation_fraction < 0.5:
-        raise ValueError("validation_fraction must be between 0 and 0.5")
-    split_at = int(len(text) * (1.0 - validation_fraction))
-    if split_at < 1 or len(text) - split_at < 1:
-        raise ValueError("corpus is too small for a train/validation split")
-    return text[:split_at], text[split_at:]
+def verify_audit(audit_path, train_path, validation_path, test_path):
+    audit_path = Path(audit_path)
+    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    if audit.get("format") != "alpha-corpus-audit-v1":
+        raise ValueError("unsupported corpus audit format")
+    for split, path in (
+        ("train", train_path), ("validation", validation_path), ("test", test_path)
+    ):
+        expected = audit.get("outputs", {}).get(split, {}).get("sha256")
+        if not expected or sha256(path) != expected:
+            raise ValueError(f"{split} corpus hash does not match the audit report")
+    return {
+        "audit_sha256": sha256(audit_path),
+        "train_sha256": sha256(train_path),
+        "validation_sha256": sha256(validation_path),
+        "test_sha256": sha256(test_path),
+    }
 
 
 def make_stream(text, tokenizer):
@@ -44,10 +63,24 @@ def sample_batch(stream, batch_size, context_length, device):
     return x.to(device), y.to(device)
 
 
+def resolve_device(require_cuda=False):
+    """Select the execution device and optionally fail closed without a GPU."""
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if require_cuda:
+        raise RuntimeError(
+            "CUDA GPU is required for this run; refusing to fall back to CPU."
+        )
+    return torch.device("cpu")
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Train ALPHA-LM from scratch")
-    parser.add_argument("--corpus", required=True)
-    parser.add_argument("--output", default="artifacts/alpha-lm.pt")
+    parser = argparse.ArgumentParser(description="Train audited ALPHA-LM v2 from scratch")
+    parser.add_argument("--corpus", required=True, help="Audited train.txt")
+    parser.add_argument("--validation-corpus", required=True, help="Source-disjoint validation.txt")
+    parser.add_argument("--test-corpus", required=True, help="Source-disjoint test.txt; never used for updates")
+    parser.add_argument("--corpus-audit", required=True, help="corpus-audit.json from prepare_corpus")
+    parser.add_argument("--output", default="artifacts/alpha-lm-v2.pt")
     parser.add_argument("--steps", type=int, default=5000)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--context-length", type=int, default=512)
@@ -59,16 +92,25 @@ def main():
     parser.add_argument("--seed", type=int, default=2027)
     parser.add_argument("--vocab-size", type=int, default=2048)
     parser.add_argument("--min-token-frequency", type=int, default=2)
+    parser.add_argument(
+        "--require-cuda", action="store_true",
+        help="Fail unless a CUDA GPU is available; never fall back to CPU.",
+    )
     args = parser.parse_args()
     if args.steps < 1 or args.batch_size < 1:
         parser.error("steps and batch-size must be positive")
 
+    device = resolve_device(require_cuda=args.require_cuda)
+    corpus_hashes = verify_audit(
+        args.corpus_audit, args.corpus, args.validation_corpus, args.test_corpus
+    )
     random.seed(args.seed)
     torch.manual_seed(args.seed)
-    text = read_corpus(args.corpus)
-    train_text, validation_text = split_corpus(text)
-    # Learn vocabulary merges from training text only. Validation text is never
-    # used to fit tokenizer statistics or model parameters.
+    if device.type == "cuda":
+        torch.cuda.manual_seed_all(args.seed)
+    train_text = read_corpus(args.corpus)
+    validation_text = read_corpus(args.validation_corpus)
+    # Fit BPE and model parameters on train only; validation is evaluation-only.
     tokenizer = AlphaBPETokenizer.train(
         [train_text], vocab_size=args.vocab_size,
         min_frequency=args.min_token_frequency,
@@ -76,17 +118,10 @@ def main():
     train_stream = make_stream(train_text, tokenizer)
     validation_stream = make_stream(validation_text, tokenizer)
     if train_stream.numel() <= args.context_length + 1:
-        raise ValueError(
-            "training section is too short after tokenization; provide more corpus text "
-            "or reduce --context-length"
-        )
+        raise ValueError("training corpus is too short for context_length")
     if validation_stream.numel() <= args.context_length + 1:
-        raise ValueError(
-            "held-out validation section is too short after tokenization; "
-            "provide more corpus text or reduce --context-length"
-        )
+        raise ValueError("validation corpus is too short for context_length")
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
     config = ModelConfig(
         vocab_size=tokenizer.vocab_size,
         context_length=args.context_length,
@@ -117,7 +152,7 @@ def main():
                 "step": step,
                 "train_loss": round(float(loss.item()), 5),
                 "validation_loss": round(float(validation_loss.item()), 5),
-                "device": device,
+                "device": str(device),
             }))
             model.train()
 
@@ -131,11 +166,17 @@ def main():
         "training": {
             "steps": args.steps,
             "seed": args.seed,
-            "corpus_characters": len(text),
+            "train_characters": len(train_text),
+            "validation_characters": len(validation_text),
+            "corpus_hashes": corpus_hashes,
             "tokenizer": "alpha-bpe-v1",
             "tokenizer_vocab_size": tokenizer.vocab_size,
             "initialization": "random",
             "pretrained_weights": False,
+            "test_split_used_for_training": False,
+            "device": str(device),
+            "gpu_name": torch.cuda.get_device_name(0) if device.type == "cuda" else None,
+            "cuda_version": torch.version.cuda if device.type == "cuda" else None,
         },
     }, output)
     print(f"saved={output} parameters={model.parameter_count()} device={device}")

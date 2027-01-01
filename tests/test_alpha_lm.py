@@ -1,9 +1,27 @@
+import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from alpha_lm.tokenizer import AlphaBPETokenizer, BOS_ID, EOS_ID, VOCAB_SIZE, decode, encode
-from alpha_lm.train import split_corpus
+from alpha_lm.train import resolve_device, verify_audit
+
+
+class GPUSelectionTests(unittest.TestCase):
+    def test_cpu_is_rejected_when_cuda_is_required(self):
+        with patch("alpha_lm.train.torch.cuda.is_available", return_value=False):
+            with self.assertRaisesRegex(RuntimeError, "refusing to fall back to CPU"):
+                resolve_device(require_cuda=True)
+
+    def test_cpu_remains_available_for_explicit_development_runs(self):
+        with patch("alpha_lm.train.torch.cuda.is_available", return_value=False):
+            self.assertEqual(str(resolve_device()), "cpu")
+
+    def test_cuda_device_is_selected_when_available(self):
+        with patch("alpha_lm.train.torch.cuda.is_available", return_value=True):
+            self.assertEqual(str(resolve_device(require_cuda=True)), "cuda")
 
 
 class TokenizerTests(unittest.TestCase):
@@ -36,15 +54,45 @@ class TokenizerTests(unittest.TestCase):
         sample = "سلام مرحبا नमस्ते 你好 hello Привет 🌍 unseen 🧠"
         self.assertEqual(tokenizer.decode(tokenizer.encode(sample)), sample)
 
-    def test_corpus_split_is_ordered_and_disjoint(self):
-        training, validation = split_corpus("a" * 1000, validation_fraction=0.1)
-        self.assertEqual(training + validation, "a" * 1000)
-        self.assertEqual(len(training), 900)
-        self.assertEqual(len(validation), 100)
+    def test_training_requires_hashes_matching_audited_three_way_split(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = {}
+            outputs = {}
+            for split in ("train", "validation", "test"):
+                path = root / f"{split}.txt"
+                path.write_text(split * 100, encoding="utf-8")
+                paths[split] = path
+                outputs[split] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+            audit = root / "corpus-audit.json"
+            audit.write_text(json.dumps({
+                "format": "alpha-corpus-audit-v1", "outputs": outputs
+            }), encoding="utf-8")
+            hashes = verify_audit(
+                audit, paths["train"], paths["validation"], paths["test"]
+            )
+            self.assertIn("audit_sha256", hashes)
+            self.assertIn("test_sha256", hashes)
 
-    def test_corpus_split_rejects_invalid_fraction(self):
-        with self.assertRaises(ValueError):
-            split_corpus("some text", validation_fraction=0.5)
+    def test_training_rejects_modified_split_after_audit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = {}
+            outputs = {}
+            for split in ("train", "validation", "test"):
+                path = root / f"{split}.txt"
+                path.write_text(split * 100, encoding="utf-8")
+                paths[split] = path
+                outputs[split] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+            audit = root / "corpus-audit.json"
+            audit.write_text(json.dumps({
+                "format": "alpha-corpus-audit-v1", "outputs": outputs
+            }), encoding="utf-8")
+            paths["test"].write_text("tampered", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "test corpus hash"):
+                verify_audit(
+                    audit, paths["train"], paths["validation"], paths["test"]
+                )
 
 
 try:
@@ -146,6 +194,95 @@ class TransformerTests(unittest.TestCase):
         self.assertGreaterEqual(result.size(1), 9)
         self.assertLessEqual(result.size(1), 12)
         self.assertEqual(result[0, :8].tolist(), prompt[0].tolist())
+
+
+@unittest.skipUnless(HAS_TORCH, "PyTorch is required for held-out evaluation tests")
+class HeldOutEvaluationTests(unittest.TestCase):
+    def test_audited_test_split_evaluation_reports_metrics_without_training(self):
+        import hashlib
+        from alpha_lm.evaluate_corpus import evaluate_test_corpus
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            test_path = root / "test.txt"
+            test_text = ("سلام آلفا hello world. " * 80)
+            test_path.write_text(test_text, encoding="utf-8")
+            tokenizer = AlphaBPETokenizer.train([test_text], vocab_size=300)
+            model = ALPHALM(ModelConfig(
+                vocab_size=tokenizer.vocab_size, context_length=16,
+                d_model=32, n_heads=4, n_kv_heads=2, n_layers=1,
+            ))
+            checkpoint = root / "model.pt"
+            torch.save({
+                "format": "alpha-lm-v2",
+                "config": model.config_dict(),
+                "state_dict": model.state_dict(),
+                "tokenizer": tokenizer.to_dict(),
+                "training": {"steps": 1, "test_split_used_for_training": False},
+            }, checkpoint)
+            audit_path = root / "corpus-audit.json"
+            audit_path.write_text(json.dumps({
+                "format": "alpha-corpus-audit-v1",
+                "outputs": {"test": {
+                    "sha256": hashlib.sha256(test_path.read_bytes()).hexdigest()
+                }},
+                "sources": [{"split": "test", "language": "fa"}],
+            }), encoding="utf-8")
+            report_path = root / "evaluation.json"
+            report = evaluate_test_corpus(
+                checkpoint, test_path, audit_path,
+                output_path=report_path, device="cpu"
+            )
+            self.assertTrue(report_path.read_bytes().endswith(b"\n"))
+            self.assertEqual(json.loads(report_path.read_text(encoding="utf-8"))["format"],
+                             "alpha-lm-test-evaluation-v1")
+            self.assertEqual(report["evaluation_split"], "test")
+            self.assertFalse(report["gradient_updates_performed"])
+            self.assertGreater(report["test_tokens"], 0)
+            self.assertTrue(torch.isfinite(torch.tensor(report["next_token_loss"])).item())
+            self.assertEqual(report["test_source_languages"], ["fa"])
+
+    def test_held_out_evaluation_rejects_modified_test_corpus(self):
+        import hashlib
+        from alpha_lm.evaluate_corpus import evaluate_test_corpus
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            test_path = root / "test.txt"
+            test_path.write_text("original held out text", encoding="utf-8")
+            audit_path = root / "corpus-audit.json"
+            audit_path.write_text(json.dumps({
+                "format": "alpha-corpus-audit-v1",
+                "outputs": {"test": {
+                    "sha256": hashlib.sha256(test_path.read_bytes()).hexdigest()
+                }},
+            }), encoding="utf-8")
+            test_path.write_text("modified held out text", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "test corpus hash"):
+                evaluate_test_corpus(
+                    root / "missing-checkpoint.pt", test_path, audit_path,
+                    device="cpu",
+                )
+
+
+class DistillationLeakageTests(unittest.TestCase):
+    def test_tokenizer_is_fitted_only_on_training_rows(self):
+        from alpha_lm.distill_train import train_tokenizer
+
+        training_rows = [
+            {"prompt": "train prompt", "response": "train response"},
+        ]
+        validation_rows = [
+            {"prompt": "validation-only prompt", "response": "validation-only response"},
+        ]
+        with patch("alpha_lm.distill_train.AlphaBPETokenizer.train") as train:
+            train_tokenizer(training_rows, vocab_size=512)
+        supplied_texts = train.call_args.args[0]
+        self.assertEqual(supplied_texts, ["train prompt\ntrain response"])
+        self.assertNotIn(
+            validation_rows[0]["prompt"] + "\n" + validation_rows[0]["response"],
+            supplied_texts,
+        )
 
 
 if __name__ == "__main__":

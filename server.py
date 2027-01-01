@@ -236,10 +236,14 @@ class AlphaAIHandler(BaseHTTPRequestHandler):
                     200,
                     {
                         "engine": engine.ENGINE_NAME,
-                        "status": "online",
-                        "core": "ALPHA CORE 6.0: ONLINE",
+                        "status": "online" if engine.get_config()["model_ready"] else "degraded",
+                        "core": engine.CORE_NAME,
                         "sqlite_memory": "ACTIVE",
                         "model": engine.get_config()["model"],
+                        "model_ready": engine.get_config()["model_ready"],
+                        "model_checkpoint": engine.get_config()["checkpoint"],
+                        "inference_device": engine.get_config()["device"],
+                        "model_reason": engine.get_config()["reason"],
                         "online_layer": online_layer.status(),
                     },
                 )
