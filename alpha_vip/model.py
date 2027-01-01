@@ -91,9 +91,24 @@ class AlphaLanguageModel(nn.Module):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
     def forward(self, input_ids, targets=None):
+        if not isinstance(input_ids, torch.Tensor) or input_ids.ndim != 2:
+            raise ValueError("input_ids must be a rank-2 tensor shaped [batch, sequence]")
+        if input_ids.dtype != torch.long:
+            raise ValueError("input_ids must use torch.long token IDs")
         batch, steps = input_ids.shape
+        if batch < 1 or steps < 1:
+            raise ValueError("input_ids must contain a non-empty batch and sequence")
         if steps > self.config.block_size:
             raise ValueError("sequence exceeds configured block_size")
+        if torch.any(input_ids < 0) or torch.any(input_ids >= self.config.vocab_size):
+            raise ValueError("input_ids contain token IDs outside the configured vocabulary")
+        if targets is not None:
+            if not isinstance(targets, torch.Tensor) or targets.shape != input_ids.shape:
+                raise ValueError("targets must be a tensor with the same shape as input_ids")
+            if targets.dtype != torch.long:
+                raise ValueError("targets must use torch.long token IDs")
+            if torch.any(targets < 0) or torch.any(targets >= self.config.vocab_size):
+                raise ValueError("targets contain token IDs outside the configured vocabulary")
         positions = torch.arange(steps, device=input_ids.device)
         x = self.dropout(self.token_embedding(input_ids) + self.position_embedding(positions)[None, :, :])
         logits = self.lm_head(self.final_norm(self.blocks(x)))
@@ -104,6 +119,14 @@ class AlphaLanguageModel(nn.Module):
 
     @torch.no_grad()
     def generate(self, input_ids, max_new_tokens=80):
+        if not isinstance(max_new_tokens, int) or max_new_tokens < 0:
+            raise ValueError("max_new_tokens must be a non-negative integer")
+        if not isinstance(input_ids, torch.Tensor) or input_ids.ndim != 2:
+            raise ValueError("input_ids must be a rank-2 tensor shaped [batch, sequence]")
+        if input_ids.dtype != torch.long or input_ids.shape[0] < 1 or input_ids.shape[1] < 1:
+            raise ValueError("generation input must be non-empty torch.long token IDs")
+        if torch.any(input_ids < 0) or torch.any(input_ids >= self.config.vocab_size):
+            raise ValueError("generation input contains token IDs outside the configured vocabulary")
         self.eval()
         for _ in range(max_new_tokens):
             context = input_ids[:, -self.config.block_size:]
