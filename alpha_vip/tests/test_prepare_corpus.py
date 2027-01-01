@@ -287,6 +287,83 @@ class CorpusPreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "commercial_use"):
                 approved_sources(manifest)
 
+    def test_prepares_audited_multilingual_evaluation_split_without_training_split(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "manifest.json"
+            source = {
+                "id": "licensed-multilingual",
+                "url": "https://example.org/multilingual",
+                "license": "CC0-1.0",
+                "version": "1.0",
+                "approval_status": "approved",
+                "license_url": "https://example.org/license",
+                "rights_holder": "Example Dataset Authors",
+                "snapshot_sha256": "a" * 64,
+                "acquired_at": "2026-12-01",
+                "training_use": "allowed",
+                "commercial_use": "allowed",
+                "privacy_review": "passed",
+                "provenance_review": "passed",
+                "reviewer": "ALPHA data review",
+                "reviewed_at": "2026-12-15",
+                "languages": ["fa", "en"],
+            }
+            manifest.write_text(json.dumps({"datasets": [source]}), encoding="utf-8")
+            raw = root / "raw.jsonl"
+            with raw.open("w", encoding="utf-8") as handle:
+                for index, (language, text) in enumerate([
+                    ("fa", "متن فارسی مستقل برای ارزیابی شماره یک."),
+                    ("fa", "متن فارسی مستقل برای ارزیابی شماره دو."),
+                    ("en", "Independent English evaluation document one."),
+                    ("en", "Independent English evaluation document two."),
+                ]):
+                    handle.write(json.dumps({
+                        "source_id": source["id"],
+                        "document_id": f"doc-{index}",
+                        "language": language,
+                        "text": text,
+                    }, ensure_ascii=False) + "\\n")
+            output = root / "evaluation.jsonl"
+            report = prepare(raw, manifest, output, seed=7, evaluation_only=True)
+            rows = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(report["status"], "prepared_for_evaluation")
+            self.assertEqual({row["language"] for row in rows}, {"fa", "en"})
+            self.assertEqual({row["split"] for row in rows}, {"test"})
+            self.assertEqual(report["source_registry"][source["id"]]["languages"], ["fa", "en"])
+            self.assertEqual(report["prepared_output_sha256"], __import__("hashlib").sha256(output.read_bytes()).hexdigest())
+
+    def test_evaluation_preparation_rejects_undeclared_language(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "manifest.json"
+            source = {
+                "id": "licensed-source",
+                "url": "https://example.org/data",
+                "license": "CC0-1.0",
+                "version": "1.0",
+                "approval_status": "approved",
+                "license_url": "https://example.org/license",
+                "rights_holder": "Example Dataset Authors",
+                "snapshot_sha256": "a" * 64,
+                "acquired_at": "2026-12-01",
+                "training_use": "allowed",
+                "commercial_use": "allowed",
+                "privacy_review": "passed",
+                "provenance_review": "passed",
+                "reviewer": "ALPHA data review",
+                "reviewed_at": "2026-12-15",
+                "languages": ["fa"],
+            }
+            manifest.write_text(json.dumps({"datasets": [source]}), encoding="utf-8")
+            raw = root / "raw.jsonl"
+            raw.write_text(json.dumps({
+                "source_id": source["id"], "document_id": "doc-1",
+                "language": "de", "text": "Ein deutscher Testsatz.",
+            }, ensure_ascii=False) + "\\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "not declared"):
+                prepare(raw, manifest, root / "evaluation.jsonl", evaluation_only=True)
+
 
 if __name__ == "__main__":
     unittest.main()
