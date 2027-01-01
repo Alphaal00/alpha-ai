@@ -13,7 +13,7 @@
 ## آنچه این مرحله فراهم می‌کند
 - tokenizer اختصاصی Byte-level BPE که واژگان و mergeها را از صفر و فقط با بخش train دادهٔ تأییدشده می‌آموزد؛ هیچ tokenizer آماده‌ای بارگیری نمی‌شود.
 - مدل GPT کوچک با embedding، causal self-attention، MLP، residual و LayerNorm.
-- حلقهٔ آموزش، ارزیابی validation و test جداگانه، ذخیره checkpoint و tokenizer متناظر با هش‌های داده و گزارش.
+- حلقهٔ آموزش، ارزیابی validation و test جداگانه، checkpoint اتمیِ قابل ادامه، بازیابی optimizer/RNG و tokenizer متناظر با هش‌های داده و گزارش.
 - GitHub Actions برای آزمون‌های پایه.
 
 ## آنچه هنوز فراهم نشده
@@ -31,4 +31,4 @@ python -m alpha_vip.prepare_corpus --input raw.jsonl --manifest alpha_vip/data/m
 \`\`\`bash
 python -m alpha_vip.train --data prepared.jsonl --manifest alpha_vip/data/manifest.json --output checkpoints/alpha-7.1-vip.pt
 \`\`\`
-مدل و tokenizer هر دو تازه ساخته می‌شوند. CI از پیکرهٔ ساختگی موقت فقط برای آزمون نرم‌افزار استفاده می‌کند و وزن یا دادهٔ محصول تولید نمی‌کند.
+مدل و tokenizer هر دو تازه ساخته می‌شوند. برای ادامهٔ آموزش از checkpoint قبلی، همان داده و manifest را نگه دارید و مسیر checkpoint را با `--resume` بدهید؛ ادامه فقط با تطبیق hash داده، گزارش، منبع، tokenizer و تنظیمات مدل پذیرفته می‌شود. CI از پیکرهٔ ساختگی موقت فقط برای آزمون نرم‌افزار استفاده می‌کند و وزن یا دادهٔ محصول تولید نمی‌کند.

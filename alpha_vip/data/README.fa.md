@@ -18,7 +18,7 @@ python -m alpha_vip.prepare_corpus --input raw.jsonl --manifest alpha_vip/data/m
 
 ## آموزش
 
-آموزش فقط با فایل آماده‌شده، گزارش ممیزی متناظر و manifest فعلی منابع تأییدشده مجاز است. tokenizer اختصاصی Byte-level BPE فقط از متن train ساخته می‌شود؛ loss بخش validation هنگام تنظیم روند و loss بخش test فقط به‌عنوان سنجهٔ نهایی مستقل گزارش می‌شود. آزمون‌های CI از دادهٔ ساختگی موقت استفاده می‌کنند و وزن محصول تولید نمی‌کنند.
+آموزش فقط با فایل آماده‌شده، گزارش ممیزی متناظر و manifest فعلی منابع تأییدشده مجاز است. tokenizer اختصاصی Byte-level BPE فقط از متن train ساخته می‌شود؛ loss بخش validation برای پایش و loss بخش test به‌عنوان سنجهٔ نهایی مستقل گزارش می‌شود. checkpoint اتمی، optimizer و وضعیت RNG را نگه می‌دارد؛ resume فقط با همان داده/گزارش/منابع/tokenizer و پیکربندی مدل پذیرفته می‌شود. آزمون‌های CI از دادهٔ ساختگی موقت استفاده می‌کنند و وزن محصول تولید نمی‌کنند.
 
 \`\`\`bash
 python -m alpha_vip.train --data prepared.jsonl --manifest alpha_vip/data/manifest.json

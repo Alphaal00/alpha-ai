@@ -37,16 +37,15 @@ def validate_prepared_corpus(data_path, manifest_path, report_path=None):
         if current is None or not isinstance(snapshot, dict):
             raise ValueError(f"source {source_id!r} is no longer approved")
         for field in ("url", "license", "version", "approval_status", "attribution_required", "allowed_record_licenses"):
-            if current.get(field, False if field == "attribution_required" else None) != snapshot.get(field, False if field == "attribution_required" else None):
+            default = False if field == "attribution_required" else None
+            if current.get(field, default) != snapshot.get(field, default):
                 raise ValueError(f"source registry changed for {source_id!r}: {field}")
     return report, sha256_file(report_path), actual_data_hash
 
 
 def load_corpus(path):
     """Read explicit, document-level train/validation/test splits from prepared JSONL."""
-
     groups = {}
-    has_explicit_split = False
     with Path(path).open(encoding="utf-8") as handle:
         for line_no, line in enumerate(handle, 1):
             if not line.strip():
@@ -61,16 +60,15 @@ def load_corpus(path):
             if not isinstance(text, str) or not text.strip():
                 raise ValueError(f"line {line_no}: expected non-empty string field 'text'")
 
-            document_id = item.get("document_id") or item.get("doc_id") or f"line-{line_no}"
+            document_id = item.get("document_id") or item.get("doc_id")
             if not isinstance(document_id, str) or not document_id.strip():
-                raise ValueError(f"line {line_no}: invalid document_id")
+                raise ValueError(f"line {line_no}: non-empty document_id is required")
             split = item.get("split")
             if not isinstance(split, str) or split not in {"train", "validation", "test"}:
                 raise ValueError(f"line {line_no}: prepared records must declare train, validation, or test")
-            has_explicit_split = True
 
             group = groups.setdefault(document_id, {"texts": [], "split": split})
-            if group["split"] != split and (group["split"] is not None or split is not None):
+            if group["split"] != split:
                 raise ValueError(f"document {document_id!r} appears in multiple splits")
             group["texts"].append(text.strip())
 
@@ -83,9 +81,9 @@ def load_corpus(path):
     if not train_groups or not val_groups or not test_groups:
         raise ValueError("prepared corpus must contain document-level train, validation, and test splits")
 
-    train_text = "\n\n".join("\n".join(g["texts"]) for g in train_groups)
-    val_text = "\n\n".join("\n".join(g["texts"]) for g in val_groups)
-    test_text = "\n\n".join("\n".join(g["texts"]) for g in test_groups)
+    train_text = "\n\n".join("\n".join(group["texts"]) for group in train_groups)
+    val_text = "\n\n".join("\n".join(group["texts"]) for group in val_groups)
+    test_text = "\n\n".join("\n".join(group["texts"]) for group in test_groups)
     return (
         train_text,
         val_text,
@@ -133,13 +131,64 @@ def evaluate(model, loader, device):
             weighted_loss += float(loss.item()) * count
             token_count += count
     if token_count == 0:
-        raise ValueError("validation split produced no tokens")
+        raise ValueError("evaluation split produced no tokens")
     return weighted_loss / token_count
 
 
+def save_checkpoint(
+    output,
+    model,
+    optimizer,
+    config,
+    tokenizer,
+    tokenizer_path,
+    tokenizer_sha256,
+    audit,
+    report_sha256,
+    data_sha256,
+    training_config,
+    args,
+    step,
+    validation_loss=None,
+    test_loss=None,
+):
+    """Write a resumable checkpoint atomically so an interrupted write is not published."""
+    payload = {
+        "model_state": model.state_dict(),
+        "optimizer_state": optimizer.state_dict(),
+        "config": config.__dict__,
+        "tokenizer": "alpha-bytelevel-bpe-v1",
+        "tokenizer_file": tokenizer_path.name,
+        "tokenizer_sha256": tokenizer_sha256,
+        "tokenizer_vocab_size": tokenizer.vocab_size,
+        "seed": args.seed,
+        "steps": step,
+        "validation_loss": validation_loss,
+        "test_loss": test_loss,
+        "training_config": training_config,
+        "training_data_sha256": data_sha256,
+        "prepared_report_sha256": report_sha256,
+        "source_registry": audit["source_registry"],
+        "parameter_count": model.parameter_count(),
+        "weights_origin": "random_initialization",
+        "torch_rng_state": torch.get_rng_state(),
+        "cuda_rng_state": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+        "python_rng_state": random.getstate(),
+        "resume_note": "Optimizer and RNG states are restored; DataLoader shuffle restarts from the configured seed.",
+    }
+    target = Path(output)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".tmp")
+    torch.save(payload, temporary)
+    temporary.replace(target)
+
+
 def train(args):
-    if args.max_steps < 1 or args.batch_size < 1 or args.log_every < 1:
-        raise ValueError("max_steps, batch_size, and log_every must be positive")
+    save_every = getattr(args, "save_every", 500)
+    resume_path = getattr(args, "resume", None)
+    if args.max_steps < 1 or args.batch_size < 1 or args.log_every < 1 or save_every < 1:
+        raise ValueError("max_steps, batch_size, log_every, and save_every must be positive")
+
     audit, report_sha256, data_sha256 = validate_prepared_corpus(
         args.data, args.manifest, getattr(args, "prepared_report", None)
     )
@@ -155,14 +204,35 @@ def train(args):
         validation_documents,
         test_documents,
     ) = load_corpus(args.data)
-    tokenizer = AlphaBPETokenizer.train_from_text(
-        train_text,
-        vocab_size=getattr(args, "tokenizer_vocab_size", 8192),
-        min_frequency=getattr(args, "tokenizer_min_frequency", 2),
-    )
-    train_ids = torch.tensor(tokenizer.encode(train_text, add_eos=True), dtype=torch.long)
-    val_ids = torch.tensor(tokenizer.encode(val_text, add_eos=True), dtype=torch.long)
-    test_ids = torch.tensor(tokenizer.encode(test_text, add_eos=True), dtype=torch.long)
+
+    resume_state = None
+    if resume_path:
+        resume_file = Path(resume_path)
+        if not resume_file.is_file():
+            raise ValueError(f"resume checkpoint does not exist: {resume_file}")
+        resume_state = torch.load(resume_file, map_location="cpu", weights_only=False)
+        if resume_state.get("weights_origin") != "random_initialization":
+            raise ValueError("resume checkpoint does not declare fresh random initialization")
+        if resume_state.get("training_data_sha256") != data_sha256:
+            raise ValueError("cannot resume: prepared training data hash changed")
+        if resume_state.get("prepared_report_sha256") != report_sha256:
+            raise ValueError("cannot resume: preparation audit report changed")
+        if resume_state.get("source_registry") != audit["source_registry"]:
+            raise ValueError("cannot resume: approved source registry changed")
+        old_tokenizer_path = resume_file.parent / resume_state.get("tokenizer_file", "")
+        if not old_tokenizer_path.is_file():
+            raise ValueError("resume tokenizer artifact is missing")
+        if sha256_file(old_tokenizer_path) != resume_state.get("tokenizer_sha256"):
+            raise ValueError("resume tokenizer hash does not match the checkpoint")
+        tokenizer = AlphaBPETokenizer.from_file(old_tokenizer_path)
+        if tokenizer.vocab_size != resume_state.get("tokenizer_vocab_size"):
+            raise ValueError("resume tokenizer vocabulary size does not match checkpoint")
+    else:
+        tokenizer = AlphaBPETokenizer.train_from_text(
+            train_text,
+            vocab_size=getattr(args, "tokenizer_vocab_size", 8192),
+            min_frequency=getattr(args, "tokenizer_min_frequency", 2),
+        )
 
     config = ModelConfig(
         vocab_size=tokenizer.vocab_size,
@@ -174,26 +244,55 @@ def train(args):
     )
     config.validate()
 
+    training_config = {
+        "batch_size": args.batch_size,
+        "learning_rate": args.learning_rate,
+        "weight_decay": 0.1,
+    }
+    if resume_state:
+        if resume_state.get("config") != config.__dict__:
+            raise ValueError("cannot resume with a different model configuration")
+        previous_training_config = resume_state.get("training_config", {})
+        if previous_training_config != training_config:
+            raise ValueError("cannot resume with a different batch size or optimizer learning rate")
+
+    train_ids = torch.tensor(tokenizer.encode(train_text, add_eos=True), dtype=torch.long)
+    val_ids = torch.tensor(tokenizer.encode(val_text, add_eos=True), dtype=torch.long)
+    test_ids = torch.tensor(tokenizer.encode(test_text, add_eos=True), dtype=torch.long)
+
     train_block = min(config.block_size, len(train_ids) - 2)
     val_block = min(config.block_size, len(val_ids) - 2)
     test_block = min(config.block_size, len(test_ids) - 2)
     if train_block < 2 or val_block < 2 or test_block < 2:
         raise ValueError("train, validation, and test splits must each contain at least three tokens")
-    train_loader = make_batches(
-        train_ids, train_block, args.batch_size, args.seed, shuffle=True
-    )
-    val_loader = make_batches(
-        val_ids, val_block, args.batch_size, args.seed, shuffle=False
-    )
-    test_loader = make_batches(
-        test_ids, test_block, args.batch_size, args.seed, shuffle=False
-    )
+    train_loader = make_batches(train_ids, train_block, args.batch_size, args.seed, shuffle=True)
+    val_loader = make_batches(val_ids, val_block, args.batch_size, args.seed, shuffle=False)
+    test_loader = make_batches(test_ids, test_block, args.batch_size, args.seed, shuffle=False)
+
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    tokenizer_path = output.with_suffix(output.suffix + ".tokenizer.json")
+    tokenizer.save(tokenizer_path)
+    tokenizer_sha256 = sha256_file(tokenizer_path)
 
     model = AlphaLanguageModel(config).to(device)
     optimizer = torch.optim.AdamW(
-        model.parameters(), lr=args.learning_rate, weight_decay=0.1
+        model.parameters(), lr=args.learning_rate, weight_decay=training_config["weight_decay"]
     )
     step = 0
+    if resume_state:
+        model.load_state_dict(resume_state["model_state"])
+        optimizer.load_state_dict(resume_state["optimizer_state"])
+        step = int(resume_state["steps"])
+        if step < 0:
+            raise ValueError("resume checkpoint has an invalid step counter")
+        if resume_state.get("torch_rng_state") is not None:
+            torch.set_rng_state(resume_state["torch_rng_state"])
+        if device.type == "cuda" and resume_state.get("cuda_rng_state") is not None:
+            torch.cuda.set_rng_state_all(resume_state["cuda_rng_state"])
+        if resume_state.get("python_rng_state") is not None:
+            random.setstate(resume_state["python_rng_state"])
+
     model.train()
     while step < args.max_steps:
         for x, y in train_loader:
@@ -206,39 +305,21 @@ def train(args):
             step += 1
             if step % args.log_every == 0 or step == 1:
                 print(f"step={step} train_loss={loss.item():.4f} device={device}")
+            if step % save_every == 0:
+                save_checkpoint(
+                    output, model, optimizer, config, tokenizer, tokenizer_path,
+                    tokenizer_sha256, audit, report_sha256, data_sha256,
+                    training_config, args, step
+                )
             if step >= args.max_steps:
                 break
 
-    val_loss = evaluate(model, val_loader, device)
+    validation_loss = evaluate(model, val_loader, device)
     test_loss = evaluate(model, test_loader, device)
-    output = Path(args.output)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    tokenizer_path = output.with_suffix(output.suffix + ".tokenizer.json")
-    tokenizer.save(tokenizer_path)
-    tokenizer_sha256 = sha256_file(tokenizer_path)
-    torch.save(
-        {
-            "model_state": model.state_dict(),
-            "config": config.__dict__,
-            "tokenizer": "alpha-bytelevel-bpe-v1",
-            "tokenizer_file": tokenizer_path.name,
-            "tokenizer_sha256": tokenizer_sha256,
-            "tokenizer_vocab_size": tokenizer.vocab_size,
-            "seed": args.seed,
-            "steps": step,
-            "validation_loss": val_loss,
-            "test_loss": test_loss,
-            "training_tokens": len(train_ids),
-            "training_documents": train_documents,
-            "validation_documents": validation_documents,
-            "test_documents": test_documents,
-            "training_data_sha256": data_sha256,
-            "prepared_report_sha256": report_sha256,
-            "source_registry": audit["source_registry"],
-            "parameter_count": model.parameter_count(),
-            "weights_origin": "random_initialization",
-        },
-        output,
+    save_checkpoint(
+        output, model, optimizer, config, tokenizer, tokenizer_path,
+        tokenizer_sha256, audit, report_sha256, data_sha256,
+        training_config, args, step, validation_loss, test_loss
     )
     print(
         json.dumps(
@@ -247,17 +328,19 @@ def train(args):
                 "tokenizer": str(tokenizer_path),
                 "tokenizer_vocab_size": tokenizer.vocab_size,
                 "steps": step,
-                "validation_loss": val_loss,
+                "validation_loss": validation_loss,
                 "test_loss": test_loss,
                 "parameters": model.parameter_count(),
                 "training_documents": train_documents,
                 "validation_documents": validation_documents,
                 "test_documents": test_documents,
                 "device": str(device),
+                "resumed": bool(resume_state),
             },
             ensure_ascii=False,
         )
     )
+    return output
 
 
 def parse_args():
@@ -266,13 +349,15 @@ def parse_args():
     parser.add_argument("--manifest", required=True, help="approved data-source manifest")
     parser.add_argument("--prepared-report", default=None, help="optional audit report path")
     parser.add_argument("--output", default="checkpoints/alpha-7.1-vip.pt")
+    parser.add_argument("--resume", default=None, help="resume from an audited ALPHA checkpoint")
     parser.add_argument("--block-size", type=int, default=128)
     parser.add_argument("--d-model", type=int, default=128)
     parser.add_argument("--n-heads", type=int, default=4)
     parser.add_argument("--n-layers", type=int, default=4)
     parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--batch-size", type=int, default=8)
-    parser.add_argument("--max-steps", type=int, default=1000)
+    parser.add_argument("--max-steps", type=int, default=1000, help="total target steps, not additional steps")
+    parser.add_argument("--save-every", type=int, default=500)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--tokenizer-vocab-size", type=int, default=8192)
     parser.add_argument("--tokenizer-min-frequency", type=int, default=2)

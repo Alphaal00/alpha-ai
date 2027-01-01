@@ -71,6 +71,8 @@ class TrainingPipelineTests(unittest.TestCase):
                 learning_rate=1e-3,
                 tokenizer_vocab_size=512,
                 tokenizer_min_frequency=1,
+                save_every=1,
+                resume=None,
                 log_every=1,
                 seed=7101,
                 cpu=True,
@@ -93,7 +95,18 @@ class TrainingPipelineTests(unittest.TestCase):
             self.assertEqual(len(saved["prepared_report_sha256"]), 64)
             self.assertEqual(len(saved["tokenizer_sha256"]), 64)
             self.assertIsNotNone(saved["validation_loss"])
+
             self.assertIsNotNone(saved["test_loss"])
+            self.assertIn("optimizer_state", saved)
+            self.assertTrue(checkpoint.with_name(checkpoint.name + ".tokenizer.json").is_file())
+
+            # Resume the same audited run to a higher total step count.
+            args.resume = str(checkpoint)
+            args.max_steps = 2
+            train(args)
+            resumed = torch.load(checkpoint, map_location="cpu", weights_only=False)
+            self.assertEqual(resumed["steps"], 2)
+            self.assertEqual(resumed["training_data_sha256"], saved["training_data_sha256"])
 
     def test_training_refuses_unapproved_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
