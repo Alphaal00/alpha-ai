@@ -241,6 +241,52 @@ class CorpusPreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not approved"):
                 prepare(source, manifest, root / "out.jsonl")
 
+    def test_rejects_approved_source_without_complete_rights_and_privacy_evidence(self):
+        from alpha_vip.prepare_corpus import approved_sources
+
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "manifest.json"
+            manifest.write_text(
+                json.dumps({
+                    "datasets": [{
+                        "id": "incomplete",
+                        "url": "https://example.org/data",
+                        "license": "CC0-1.0",
+                        "version": "1",
+                        "approval_status": "approved"
+                    }]
+                }),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "missing required evidence"):
+                approved_sources(manifest)
+
+    def test_rejects_source_without_explicit_commercial_clearance(self):
+        from alpha_vip.prepare_corpus import approved_sources
+
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "manifest.json"
+            source = {
+                "id": "no-commercial-clearance",
+                "url": "https://example.org/data",
+                "license": "CC0-1.0",
+                "license_url": "https://example.org/license",
+                "rights_holder": "Example Authors",
+                "version": "1",
+                "snapshot_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "acquired_at": "2026-12-01",
+                "training_use": "allowed",
+                "commercial_use": "unknown",
+                "privacy_review": "passed",
+                "provenance_review": "passed",
+                "reviewer": "ALPHA reviewer",
+                "reviewed_at": "2026-12-15",
+                "approval_status": "approved",
+            }
+            manifest.write_text(json.dumps({"datasets": [source]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "commercial_use"):
+                approved_sources(manifest)
+
 
 if __name__ == "__main__":
     unittest.main()
