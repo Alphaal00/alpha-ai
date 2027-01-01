@@ -49,7 +49,7 @@ def validate_evaluation_audit(data_path, manifest_path, report_path=None):
         "url", "license", "version", "approval_status", "attribution_required",
         "allowed_record_licenses", "license_url", "rights_holder", "snapshot_sha256",
         "acquired_at", "training_use", "commercial_use", "privacy_review",
-        "provenance_review", "reviewer", "reviewed_at",
+        "provenance_review", "reviewer", "reviewed_at", "languages",
     )
     for source_id in source_ids:
         current = approved.get(source_id)
