@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Alphaal00/alpha-ai/blob/main/alpha_vip/data/evaluation/record.schema.json",
+  "title": "ALPHA multilingual evaluation record",
+  "type": "object",
+  "required": [
+    "source_id",
+    "document_id",
+    "language",
+    "text"
+  ],
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "document_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+      "description": "BCP-47 language tag"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_record_id": {
+      "type": "string"
+    },
+    "record_id": {
+      "type": "string"
+    },
+    "author": {
+      "type": "string"
+    },
+    "source_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "license": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}
